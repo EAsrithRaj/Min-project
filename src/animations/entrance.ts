@@ -15,6 +15,5 @@ export function entranceTimeline(reduced: boolean) {
     .fromTo('.developers', { autoAlpha: 0 }, { autoAlpha: 1, duration: .37 }, .34)
     .fromTo('.choices', { autoAlpha: 0 }, { autoAlpha: 1, duration: .24 }, .5)
     .fromTo('#developer-title', { autoAlpha: 0 }, { autoAlpha: 1, duration: .2 }, .72)
-    .to('.opening', { autoAlpha: 0, duration: .01 }, .8)
-    .set('.opening', { visibility: 'hidden' }, 1)
+    .to('.opening', { autoAlpha: 0, duration: .2 }, .8)
 }

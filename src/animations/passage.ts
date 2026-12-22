@@ -41,5 +41,4 @@ export function passageTimeline(root: HTMLElement, person: Profile, reduced: boo
       transformOrigin: origin, ...move,
     }, reduced ? .39 : 0)
     .fromTo('.title-plate', { autoAlpha: 0 }, { autoAlpha: 1, duration: .39 }, .42)
-    .set('.guide', { visibility: 'hidden' }, 1)
 }

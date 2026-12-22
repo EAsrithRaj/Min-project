@@ -99,17 +99,30 @@ for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god'
     await expect(page.getByRole('button', { name: new RegExp(name) })).toBeFocused()
     await scroll(page, 0)
     await expect(page.locator('.developers')).toBeHidden()
+    await expect(page.locator('#archive-title')).toBeVisible()
   })
 }
 
-test('automatic WCAG checks at the opening and choice', async ({ live: page }) => {
+test('automatic WCAG checks across the entrance, dialogs and chosen title', async ({ live: page }) => {
   await open(page)
   const audit = async () => {
+    await page.evaluate(() => Promise.all(document.getAnimations()
+      .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+      .map(animation => animation.finished.catch(() => {}))))
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
     expect(violations.map(v => [v.id, v.nodes.map(node => [node.target, node.failureSummary])])).toEqual([])
   }
   await audit()
+  await page.getByRole('button', { name: 'Artwork info' }).click()
+  await audit()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Index' }).click()
+  await audit()
+  await page.getByRole('button', { name: 'Close' }).click()
   await scroll(page, 1)
+  await audit()
+  await page.locator('.profile').last().click()
+  await scroll(page, 2)
   await audit()
 })
 

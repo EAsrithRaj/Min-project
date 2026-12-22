@@ -26,12 +26,36 @@ export default defineConfig({
     reuseExistingServer: false,
   },
   projects: [
-    { name: 'desktop', use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1440, height: 900 } } },
-    { name: 'laptop', use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1280, height: 800 } } },
-    { name: 'phone', use: { browserName: 'chromium', channel: 'chromium', isMobile: true, hasTouch: true, deviceScaleFactor: 3,
-      viewport: { width: 390, height: 844 } } },
-    { name: 'webkit-phone', use: { browserName: 'webkit', isMobile: true, hasTouch: true, deviceScaleFactor: 2,
-      viewport: { width: 390, height: 844 } } },
-    { name: 'firefox', use: { browserName: 'firefox', launchOptions: firefoxLaunch, viewport: { width: 1440, height: 900 } } },
+    {
+      name: 'desktop',
+      testMatch: ['**/entrance.spec.ts', '**/wheel.spec.ts'],
+      use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'laptop',
+      testMatch: ['**/entrance.spec.ts', '**/wheel.spec.ts'],
+      use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: 'phone',
+      testMatch: ['**/entrance.spec.ts', '**/swipe.spec.ts'],
+      use: {
+        browserName: 'chromium', channel: 'chromium', isMobile: true, hasTouch: true,
+        deviceScaleFactor: 3, viewport: { width: 390, height: 844 },
+      },
+    },
+    {
+      name: 'webkit-phone',
+      testMatch: '**/entrance.spec.ts',
+      use: {
+        browserName: 'webkit', isMobile: true, hasTouch: true,
+        deviceScaleFactor: 2, viewport: { width: 390, height: 844 },
+      },
+    },
+    {
+      name: 'firefox',
+      testMatch: ['**/entrance.spec.ts', '**/wheel.spec.ts'],
+      use: { browserName: 'firefox', launchOptions: firefoxLaunch, viewport: { width: 1440, height: 900 } },
+    },
   ],
 })
