@@ -54,3 +54,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ivory); outline
   :root { --edge: 6vw; --inset: clamp(16px, 3svh, 32px) }
 }
 .dust { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100% }
+.approach { height: 100svh }
+[data-still] *, [data-still] *::before, [data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}

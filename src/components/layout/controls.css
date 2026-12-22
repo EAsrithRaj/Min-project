@@ -1,0 +1,40 @@
+.home, .step, .advance { position: absolute; z-index: 4; display: flex; align-items: center }
+.home {
+  left: var(--edge);
+  top: max(var(--inset), env(safe-area-inset-top));
+  min-width: 44px;
+  min-height: 44px;
+}
+.step {
+  bottom: var(--inset);
+  left: var(--edge);
+  height: 44px;
+  gap: 17px;
+  font: 400 13px/1 var(--mono);
+  letter-spacing: .06em;
+}
+.step span:last-child { color: var(--ash) }
+.track { width: 90px; height: 1px; background: #e4ddce3a }
+.track span { display: block; width: 100%; height: 100%; background: var(--ivory); transform-origin: left; transition: transform .5s }
+.advance {
+  bottom: max(var(--inset), env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  gap: 14px;
+  color: #c8bfae;
+  font-size: 11px;
+  letter-spacing: .17em;
+  white-space: nowrap;
+}
+.advance svg { color: #c6ad8a; transition: translate .35s }
+.advance[data-back] svg { transform: rotate(180deg) }
+.advance:hover { color: white }
+.advance:not([data-back]):hover svg { translate: 0 5px }
+.advance[data-back]:hover svg { translate: 0 -5px }
+@media (max-width: 670px) {
+  .step { font-size: 11px; gap: 8px }
+  .track { width: 26px }
+  .home img { width: 34px }
+  .advance { font-size: 10px; gap: 10px }
+}

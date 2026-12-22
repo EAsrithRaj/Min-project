@@ -1,0 +1,72 @@
+.developers {
+  position: absolute;
+  inset: 0;
+  --column: min(39vw, 68svh);
+  --height: min(42vw, 54svh);
+  --baseline: 66%;
+  text-align: center;
+}
+.caption { font: 400 clamp(11px, .83vw, 15px)/1.4 var(--mono); text-transform: uppercase; letter-spacing: .18em }
+#developer-title { position: absolute; width: 100%; top: 13%; color: #c8bba5 }
+.exhibition {
+  position: absolute;
+  width: calc(var(--column) * 2);
+  height: var(--height);
+  top: var(--baseline);
+  left: 50%;
+  transform: translate(-50%, -100%);
+}
+.portraits, .choices, .lights {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-around;
+}
+.portraits, .lights { pointer-events: none }
+.poster { position: relative; height: 100%; min-width: 0; max-width: none; flex-shrink: 0; aspect-ratio: 1 }
+.light {
+  position: relative;
+  width: 50%;
+  opacity: .75;
+  transition: opacity .65s;
+}
+.light::before, .light::after { content: ''; position: absolute; inset: -36% -16% -8% }
+.light::before {
+  background: conic-gradient(from 154deg at 50% -12%, transparent, #dcb7790b 9deg, #e9c38b2d 25deg, #dfc29109 44deg, transparent 52deg);
+  mask-image: linear-gradient(black, #0009 55%, transparent);
+  filter: blur(8px);
+}
+.light::after {
+  background: radial-gradient(ellipse 42% 3% at 50% 93%, #e1bc833d, #d6ae730d 48%, transparent 89%);
+}
+.profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  width: 50%;
+  height: max-content;
+  padding: var(--height) 0 20px;
+  color: #dfd8cb;
+}
+.profile-name { font: 400 min(7.4vw, 10.5svh)/1 var(--serif); letter-spacing: -.03em }
+.role { color: #c3ad8e; margin-top: 1.7svh }
+.poster, .profile { transition: opacity .5s, filter .6s, color .5s }
+[data-highlight="sushanth"] :is(.poster,.profile,.light):nth-child(2),
+[data-highlight="asrith"] :is(.poster,.profile,.light):first-child { opacity: .45 }
+[data-highlight="sushanth"] :is(.poster,.profile,.light):first-child,
+[data-highlight="asrith"] :is(.poster,.profile,.light):nth-child(2) { opacity: 1; filter: brightness(1.4); color: white }
+@media (max-aspect-ratio: 1/1) {
+  .developers { --column: 48vw; --height: min(54vw, 47svh); --baseline: 59% }
+  #developer-title { top: 21% }
+  .profile-name { font-size: 10.6vw }
+  .role { font-size: 10px }
+  .light::before { top: -120% }
+}
+.portraits { display: grid; grid-template-columns: 50% 50%; justify-items: center }
+.poster { width: var(--height); max-width: none }
+.sculptures { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden }
+.sculptures[data-ready] { visibility: visible }
+.portraits:has([data-ready]) .poster { visibility: hidden }
+.arrival, .travel, .artwork { position: absolute; inset: 0 }
+#developer-title { transition: opacity .4s }
