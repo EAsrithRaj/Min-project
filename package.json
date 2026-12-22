@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "playwright test",
     "artwork": "node scripts/prepare-hands.mjs",
-    "pretest": "npm run build"
+    "pretest": "npm run build",
+    "screenshots": "npm run build && node scripts/capture.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",
