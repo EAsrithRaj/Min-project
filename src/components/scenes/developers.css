@@ -70,3 +70,18 @@
 .portraits:has([data-ready]) .poster { visibility: hidden }
 .arrival, .travel, .artwork { position: absolute; inset: 0 }
 #developer-title { transition: opacity .4s }
+.profile:focus-visible { outline: 0 }
+.profile:focus-visible .profile-name {
+  outline: 2px solid #d1b994;
+  outline-offset: .1em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .developers { --height: min(50vw, 41svh) }
+  #developer-title { top: min(21svh, calc(47svh - var(--height) * .8)) }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .developers { --height: 47svh; --baseline: 62%; --column: 37vw }
+  .role { font-size: 9px; margin-top: 1.5svh }
+  .profile { padding-bottom: 7px }
+  #developer-title { top: 6%; font-size: 10px }
+}

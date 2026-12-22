@@ -38,3 +38,54 @@
   .home img { width: 34px }
   .advance { font-size: 10px; gap: 10px }
 }
+.utilities, .corner {
+  position: absolute;
+  right: var(--edge);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: clamp(30px, 3.3vw, 64px);
+  font-size: clamp(13px, .96vw, 16px);
+  font-weight: 420;
+  letter-spacing: -.02em;
+}
+.utilities { top: max(var(--inset), env(safe-area-inset-top)) }
+.corner, .utilities button {
+  display: inline-flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  transition: color .3s;
+}
+.utilities .motion {
+  font-size: .94em;
+  color: #cac4ba;
+  gap: 9px;
+}
+.setting { color: #aca191 }
+.corner {
+  bottom: max(var(--inset), env(safe-area-inset-bottom));
+  gap: 12px;
+  color: #c7c1b7;
+  font-size: clamp(12px, .94vw, 15px);
+}
+.corner:hover, .utilities button:hover { color: white }
+.home img { transition: opacity .3s }
+.home:hover img { opacity: .72 }
+@media (max-width: 670px) {
+  .utilities { gap: 24px }
+  .utilities .motion { gap: 4px }
+  .utilities .menu { gap: 10px }
+  .utilities .menu svg { width: 21px }
+  .corner span { display: none }
+  .corner { min-width: 44px; justify-content: flex-end }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  :root { --inset: clamp(6px, 2.25svh, 15px) }
+  .utilities { gap: 18px; font-size: 12px }
+  .home img { width: 30px }
+  .advance { flex-direction: row; min-height: 44px; gap: 8px; font-size: 10px }
+  .advance svg { height: 18px }
+  .track { width: 45px }
+  .step { gap: 9px; font-size: 11px }
+}

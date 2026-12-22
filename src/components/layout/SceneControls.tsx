@@ -4,17 +4,15 @@ interface Props {
   step: number
   entered: boolean
   onAction: () => void
-  onReset: () => void
+  onArtwork: () => void
+  onReturn: () => void
 }
 
-export function SceneControls({ step, entered, onAction, onReset }: Props) {
+export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: Props) {
   const label = step === 1 ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Choose another' : 'Scroll to enter'
   return (
     <>
-      <button className="home" aria-label="Return to the opening" onClick={onReset}>
-        <img src="/archive.svg" alt="" width="42" height="40" />
-      </button>
-      <div className="step" aria-label={`Scene ${step} of 3`}>
+      <div role="img" className="step" aria-label={`Scene ${step} of 3`}>
         <span>0{step}</span>
         <span className="track"><span style={{ transform: `scaleX(${step / 3})` }} /></span>
         <span>03</span>
@@ -25,6 +23,22 @@ export function SceneControls({ step, entered, onAction, onReset }: Props) {
           <path d="M8 0v26M1.5 19.5 8 26l6.5-6.5" stroke="currentColor" strokeWidth="1.1" />
         </svg>
       </button>
+      {step === 3 && !entered ? (
+        <button className="corner" onClick={onReturn} aria-label="Back to developers">
+          <span>Back to developers</span>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7 3 2 8l5 5M2 8h10a5 5 0 0 1 0 10H8" stroke="currentColor" strokeWidth="1.35"/>
+          </svg>
+        </button>
+      ) : (
+        <button className="corner" onClick={onArtwork} aria-label="Artwork info" aria-haspopup="dialog">
+          <span>Artwork info</span>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.8" stroke="currentColor"/>
+            <path d="M10 9v5M10 5.5v1.6" stroke="currentColor" strokeWidth="1.45"/>
+          </svg>
+        </button>
+      )}
     </>
   )
 }
