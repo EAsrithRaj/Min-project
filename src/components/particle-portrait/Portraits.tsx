@@ -14,13 +14,36 @@ export function Portraits({ still, active, highlight, selected }: Lighting & { s
   const [renderer, setRenderer] = useState<Renderer>()
 
   useEffect(() => {
-    let cancelled = false
     const compact = matchMedia('(max-width: 640px)').matches
-    const start = requestAnimationFrame(async () => {
-      const data = await Promise.all(profiles.map(person => createCloud(person.portrait, compact)))
-      if (!cancelled) setClouds(data)
+    const sources = profiles.map(profile => profile.portrait)
+    let cancelled = false
+    let worker: Worker | undefined
+    const finish = (clouds: Cloud[]) => {
+      worker?.terminate()
+      if (!cancelled) setClouds(clouds)
+    }
+    // Photographs use the DOM decoder. Procedural profiles can generate
+    // and transfer both arrays off the scrolling thread.
+    const local = () => Promise.all(sources.map(source => createCloud(source, compact))).then(finish)
+    const start = requestAnimationFrame(() => {
+      if (!sources.every(source => source.kind === 'sculpture') || !window.Worker) {
+        void local()
+        return
+      }
+      try {
+        worker = new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' })
+        worker.onmessage = (event: MessageEvent<Cloud[]>) => finish(event.data)
+        worker.onerror = event => { event.preventDefault(); void local() }
+        worker.postMessage({ studies: sources.map(source => source.study), compact })
+      } catch {
+        void local()
+      }
     })
-    return () => { cancelled = true; cancelAnimationFrame(start) }
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(start)
+      worker?.terminate()
+    }
   }, [])
 
   useEffect(() => {
