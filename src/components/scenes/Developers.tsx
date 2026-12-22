@@ -34,14 +34,14 @@ export function Developers({ onChoose, selected, prepared, active, interactive, 
           <div className="exhibition">
             <div className="artwork">
               <div className="lights" aria-hidden="true">
-                {profiles.map(({ id }) => <div key={id} className="light" />)}
+                {profiles.map(({ id }) => <div key={id} className="light" data-lit={highlight && highlight === id} />)}
               </div>
               {prepared && <Portraits active={active} still={still} selected={selected?.id ?? null} highlight={highlight} />}
             </div>
             <div className="choices" onKeyDown={pointToProfile}>
               {profiles.map(person => (
                 <button
-                  className="profile" key={person.id} data-person={person.id}
+                  className="profile" key={person.id} data-person={person.id} data-lit={highlight && highlight === person.id}
                   onPointerEnter={event => { if (event.pointerType !== 'touch') setHover(person.id) }}
                   onPointerLeave={() => setHover(null)}
                   onFocus={event => {

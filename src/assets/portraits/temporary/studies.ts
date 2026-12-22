@@ -6,12 +6,13 @@ export interface Study {
   crown: number
   breadth: number
   shoulder: number
+  lean: number
 }
 
 export const rising: Study = {
-  seed: 712, turn: 1.22, inclination: -.12, crown: .035, breadth: .95, shoulder: 1,
+  seed: 712, turn: 1.23, inclination: -.128, crown: .021, breadth: .94, shoulder: .96, lean: -.026,
 }
 
 export const resting: Study = {
-  seed: 411, turn: -1.1, inclination: .105, crown: .087, breadth: 1.01, shoulder: 1.08,
+  seed: 411, turn: -1.38, inclination: .16, crown: .139, breadth: 1.07, shoulder: 1.055, lean: .088,
 }

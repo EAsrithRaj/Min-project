@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Entrance } from './Entrance'
 import './styles/base.css'
+import { Entrance } from './Entrance'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

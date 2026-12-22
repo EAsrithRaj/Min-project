@@ -26,7 +26,10 @@ const vertexShader = /* glsl */`
     p.x += .006 * sin(clock * .47 + phase);
     p.y += .009 * breath;
     p.z += .01 * cos(clock * .54 + seed);
-    light = particle.x * exposure * (1.0 + breath * .12);
+    // A narrower overhead cone lifts the top surfaces first on approach.
+    float cone = 1.0 - smoothstep(.15, .82, length(p.xz) / (1.75 - .63 * p.y));
+    float beam = exposure + max(0., exposure - 1.0) * (cone - .63);
+    light = particle.x * beam * (1.0 + breath * .12);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     gl_PointSize = max(1.2, particle.y * pixelUnit + .5);
   }
@@ -86,17 +89,18 @@ export function makeRenderer(canvas: HTMLCanvasElement, context: WebGL2Rendering
     if (dt < 1000 / 30 - .5) return
     last = now
     const t = now / 1000
-    const ease = 1 - Math.exp(-Math.min(dt, 64) / 190)
+    const ease = 1 - Math.exp(-Math.min(dt, 64) / 180)
     const focus = lighting.selected ?? lighting.highlight
     busts.forEach((bust, i) => {
       const lit = profiles[i].id === focus
       const uniforms = bust.material.uniforms
       const exposure = uniforms.exposure
-      const target = lit ? 1.55 : !focus ? 1 : lighting.selected ? 0 : .32
-      exposure.value += (target - exposure.value) * ease
-      bust.visible = exposure.value > .003
+      const target = lit ? 1.44 : !focus ? 1 : lighting.selected ? 0 : .46
+      if (!canvas.dataset.ready) exposure.value = target
+      else exposure.value += (target - exposure.value) * (target === 0 ? ease * 1.7 : ease)
+      bust.visible = exposure.value > .015
       uniforms.clock.value = t
-      const turn = Math.sin(.32 * t + i * 2) * .035 + (lit ? (i ? .08 : -.08) : 0)
+      const turn = Math.sin(.32 * t + i * 2) * .032 + (lit ? (i ? .041 : -.041) : 0)
       bust.rotation.y += (turn - bust.rotation.y) * ease
       bust.scale.setScalar(bust.scale.x + ((lit ? 1.033 : 1) - bust.scale.x) * ease)
     })

@@ -6,8 +6,14 @@
   --baseline: 66%;
   text-align: center;
 }
-.caption { font: 400 clamp(11px, .83vw, 15px)/1.4 var(--mono); text-transform: uppercase; letter-spacing: .18em }
-#developer-title { position: absolute; width: 100%; top: 13%; color: #c8bba5 }
+#developer-title {
+  position: absolute;
+  width: 100%;
+  top: 13%;
+  color: #c8bba5;
+  transition: opacity .4s;
+}
+.arrival, .travel, .artwork { position: absolute; inset: 0 }
 .exhibition {
   position: absolute;
   width: calc(var(--column) * 2);
@@ -19,32 +25,41 @@
 .portraits, .choices, .lights {
   position: absolute;
   inset: 0;
-  display: flex;
-  justify-content: space-around;
+  display: grid;
+  grid-template-columns: 50% 50%;
 }
 .portraits, .lights { pointer-events: none }
-.poster { position: relative; height: 100%; min-width: 0; max-width: none; flex-shrink: 0; aspect-ratio: 1 }
+.poster {
+  width: var(--height);
+  height: 100%;
+  justify-self: center;
+  min-width: 0;
+}
+.sculptures { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden }
+.sculptures[data-ready] { visibility: visible }
+.portraits:has([data-ready]) .poster { visibility: hidden }
+
+/* A soft shaft above each bust and the light it casts on the floor. */
 .light {
   position: relative;
-  width: 50%;
   opacity: .75;
-  transition: opacity .65s;
+  transition: opacity .65s, filter .65s;
 }
 .light::before, .light::after { content: ''; position: absolute; inset: -36% -16% -8% }
 .light::before {
-  background: conic-gradient(from 154deg at 50% -12%, transparent, #dcb7790b 9deg, #e9c38b2d 25deg, #dfc29109 44deg, transparent 52deg);
-  mask-image: linear-gradient(black, #0009 55%, transparent);
+  top: min(-36%, calc(var(--height) - 69dvh));
+  background: conic-gradient(from 154deg at 50% -12%, transparent, #dcb7790b 9deg, #ead5ac35 25deg, #dfc2910a 44deg, transparent 52deg);
+  mask-image: linear-gradient(transparent, black 8%, #000b 55%, transparent);
   filter: blur(8px);
 }
 .light::after {
-  background: radial-gradient(ellipse 42% 3% at 50% 93%, #e1bc833d, #d6ae730d 48%, transparent 89%);
+  background: radial-gradient(ellipse 42% 3% at 50% 93%, #e1bc8350, #d6ae7318 48%, transparent 89%);
 }
 .profile {
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
-  width: 50%;
   height: max-content;
   padding: var(--height) 0 20px;
   color: #dfd8cb;
@@ -52,32 +67,22 @@
 .profile-name { font: 400 min(7.4vw, 10.5svh)/1 var(--serif); letter-spacing: -.03em }
 .role { color: #c3ad8e; margin-top: 1.7svh }
 .poster, .profile { transition: opacity .5s, filter .6s, color .5s }
-[data-highlight="sushanth"] :is(.poster,.profile,.light):nth-child(2),
-[data-highlight="asrith"] :is(.poster,.profile,.light):first-child { opacity: .45 }
-[data-highlight="sushanth"] :is(.poster,.profile,.light):first-child,
-[data-highlight="asrith"] :is(.poster,.profile,.light):nth-child(2) { opacity: 1; filter: brightness(1.4); color: white }
-@media (max-aspect-ratio: 1/1) {
-  .developers { --column: 48vw; --height: min(54vw, 47svh); --baseline: 59% }
-  #developer-title { top: 21% }
-  .profile-name { font-size: 10.6vw }
-  .role { font-size: 10px }
-  .light::before { top: -120% }
-}
-.portraits { display: grid; grid-template-columns: 50% 50%; justify-items: center }
-.poster { width: var(--height); max-width: none }
-.sculptures { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden }
-.sculptures[data-ready] { visibility: visible }
-.portraits:has([data-ready]) .poster { visibility: hidden }
-.arrival, .travel, .artwork { position: absolute; inset: 0 }
-#developer-title { transition: opacity .4s }
 .profile:focus-visible { outline: 0 }
 .profile:focus-visible .profile-name {
   outline: 2px solid #d1b994;
   outline-offset: .1em;
 }
+[data-lit="false"] { opacity: .45 }
+.profile[data-lit="false"] { opacity: .74 }
+[data-lit="true"] { opacity: 1; filter: brightness(1.52); color: white }
+[data-selected] [data-lit="false"] { opacity: 0 }
+[data-selected] #developer-title { opacity: 0 !important }
+
 @media (max-aspect-ratio: 1/1) {
-  .developers { --height: min(50vw, 41svh) }
+  .developers { --column: 48vw; --height: min(50vw, 41svh); --baseline: 59% }
   #developer-title { top: min(21svh, calc(47svh - var(--height) * .8)) }
+  .profile-name { font-size: 10.6vw }
+  .role { font-size: 10px }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .developers { --height: 47svh; --baseline: 62%; --column: 37vw }

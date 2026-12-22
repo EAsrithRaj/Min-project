@@ -37,8 +37,8 @@ export function sectionAt(y: number, study: Study) {
   const width = interpolate(1) * (study.breadth * head + study.shoulder * (1 - head))
   const yaw = study.turn * (.29 + head * .71)
   const pitch = study.inclination * head
-  const nose = .076 * bell(y - .326, .072) + .076 * bell(y - .408, .146)
-  const crest = smooth((y - .68) / .34)
+  const nose = .068 * bell(y - .32, .069) + .076 * bell(y - .395, .14)
+  const crest = smooth((y - .63) / .32)
 
   return function ring(theta: number): Vec3 {
     const s = Math.sin(theta), c = Math.cos(theta)
@@ -47,14 +47,14 @@ export function sectionAt(y: number, study: Study) {
     let h = y
     // Keep the features planar, like a sculptor's block study.
     if (head > 0 && c > 0) {
-      z += nose * bell(s, .209) + .025 * bell(y - .388, .105) * bell(Math.abs(s) - .6, .26)
-      z -= .036 * bell(y - .485, .055) * bell(Math.abs(s) - .44, .25)
+      z += nose * bell(s, .307) + .013 * bell(y - .388, .105) * bell(Math.abs(s) - .6, .26)
+      z -= .023 * bell(y - .485, .052) * bell(Math.abs(s) - .44, .25)
       h += .085 * bell(y - .042, .183) * s * s
     }
     if (crest > 0) {
-      const wave = .76 + .25 * c + .13 * Math.cos(6 * theta + y * 6) * (1 - crest)
+      const wave = .75 + (.33 * c + .24 * Math.sin(4 * theta + y * 6)) * (1 - smooth((y - .89) / .16))
       h += study.crown * crest * wave
-      z += study.crown * crest * .45
+      z += study.crown * crest * (.42 * c + .12 * Math.cos(4 * theta + y * 7)) * (1 - smooth((y - .91) / .14))
     }
     if (head < 1) {
       // Clavicle and the two sternomastoid ridges.
@@ -62,7 +62,7 @@ export function sectionAt(y: number, study: Study) {
         + .026 * bell(Math.abs(x) - .296 - h * .4, .058))
       h -= .115 * s * s * smooth((-y - .4) * 3)
     }
-    const depth = z * Math.cos(pitch) + h * Math.sin(pitch)
+    const depth = z * Math.cos(pitch) + h * Math.sin(pitch) + study.lean * head
     return [
       x * Math.cos(yaw) + depth * Math.sin(yaw),
       h * Math.cos(pitch) - z * Math.sin(pitch),

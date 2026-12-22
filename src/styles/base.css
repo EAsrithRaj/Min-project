@@ -50,6 +50,7 @@ button { appearance: none; padding: 0; border: 0; background: none; color: inher
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--ivory); outline-offset: 6px }
 ::selection { color: var(--obsidian); background: var(--ivory) }
+.caption { font: 400 clamp(11px, .83vw, 15px)/1.4 var(--mono); text-transform: uppercase; letter-spacing: .18em }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .stage {
   position: sticky;

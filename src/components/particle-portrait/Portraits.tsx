@@ -86,7 +86,7 @@ export function Portraits({ still, active, highlight, selected }: Lighting & { s
 
   return (
     <div ref={group} className="portraits" aria-hidden="true">
-      {profiles.map(person => <canvas key={person.id} className="poster" />)}
+      {profiles.map(person => <canvas key={person.id} className="poster" data-lit={highlight && highlight === person.id} />)}
       <canvas className="sculptures" ref={surface} />
     </div>
   )

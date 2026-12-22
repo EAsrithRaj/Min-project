@@ -43,10 +43,10 @@ export function sculpt(study: Study, compact: boolean): Cloud {
       const key = Math.max(0, nx * direction * .53 + ny * .82 + nz * .26)
       const rim = (1 - Math.abs(nz)) ** 2 * .48
       const opacity = Math.min(1, Math.max(0, (y + 1.21 + Math.abs(x) * -.06) / .47))
-      const tone = (.095 + key ** 1.3 * .96 + rim) * (nz < -.14 ? .17 : 1) * opacity
+      const tone = (.1 + key ** 1.25 * .94 + rim) * (nz < -.14 ? .17 : 1) * opacity
       // Keep some points separate from the surface, especially near the base.
       const loose = random() < .073 ? random() ** 2 * .25 : 0
-      const jitter = dt * .76 + loose
+      const jitter = dt * .94 + loose
       positions.push(x + (random() - .5) * jitter, y + (random() - .5) * jitter, z + (random() - .5) * jitter)
       const size = (.005 + random() ** 2 * .008) * (compact ? 1.45 : 1)
       attributes.push(tone * (.52 + random() * .77), size, random() * Math.PI * 2)
