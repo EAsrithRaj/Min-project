@@ -32,7 +32,8 @@
   --graphite: #171719;
   --ivory: #e9e3d8;
   --bronze: #a18c6d;
-  --ash: #a29e98;
+  --ash: #777777;
+  --ash-text: #a29e98;
   --serif: 'Instrument Serif', Georgia, serif;
   --mono: 'IBM Plex Mono', monospace;
   --edge: clamp(24px, 4.15vw, 90px);
