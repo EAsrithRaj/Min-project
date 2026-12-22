@@ -231,3 +231,25 @@ test('pointer light follows hover on either side', async ({ live: page }) => {
   await page.mouse.move(5, 5)
   await expect(lamps.first()).toHaveCSS('opacity', '0.75')
 })
+
+test('preserves the active selection and recenters after rotation', async ({ live: page }) => {
+  await open(page)
+  await scroll(page, 1)
+  await page.locator('[data-person=asrith]').click()
+  await scroll(page, 2)
+  for (const [width, height] of [[844, 390], [390, 844], [768, 1024]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => page.evaluate(() =>
+      Math.abs(document.documentElement.scrollHeight - window.innerHeight - window.scrollY))).toBeLessThanOrEqual(1)
+    await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+    const portrait = page.locator('.artwork')
+    const expected = width * (width < height ? .5 : .256)
+    await expect.poll(async () => {
+      const box = (await portrait.boundingBox())!
+      return Math.abs(box.x + box.width * .75 - expected)
+    }).toBeLessThan(2)
+    await checkBounds(page)
+  }
+  await page.getByRole('button', { name: 'Choose another' }).click()
+  await expect(page.getByRole('button', { name: /Asrith/ })).toBeFocused()
+})

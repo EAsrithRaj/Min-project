@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from './animations/useReducedMotion'
 import { useEntranceMotion } from './animations/useEntranceMotion'
-import { usePassage } from './animations/usePassage'
 import { Navigation } from './components/layout/Navigation'
 import { ArchiveDialog, type Destination, type Panel } from './components/layout/ArchiveDialog'
 import { SceneControls } from './components/layout/SceneControls'
@@ -21,9 +20,8 @@ export function Entrance() {
   const systemReduced = useReducedMotion()
   const [override, setOverride] = useState<boolean | null>(null)
   const reduced = override ?? systemReduced
-  const { phase, prepared } = useEntranceMotion(root, reduced)
   const clear = useCallback(() => setSelected(null), [])
-  const entered = usePassage(root, selected, reduced, clear)
+  const { phase, prepared, entered } = useEntranceMotion(root, selected, reduced, clear)
   const choosing = phase === 'developers'
   const step = selected ? 3 : choosing ? 2 : 1
 

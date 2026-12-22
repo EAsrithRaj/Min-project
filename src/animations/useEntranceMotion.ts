@@ -1,49 +1,79 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import type { Profile } from '../data/profile'
+import { entranceTimeline } from './entrance'
+import { passageTimeline } from './passage'
 
 gsap.registerPlugin(ScrollTrigger)
 type Phase = 'opening' | 'reveal' | 'developers'
 
-/** The stage is sticky in CSS. Only the native document scroll controls progress. */
-export function useEntranceMotion(root: RefObject<HTMLElement | null>, reduced: boolean) {
+/** Native scrolling drives one sticky stage. The first unit is the entrance
+ * and the second exists only while a developer is selected. */
+export function useEntranceMotion(
+  root: RefObject<HTMLElement | null>,
+  selected: Profile | null,
+  reduced: boolean,
+  leave: () => void,
+) {
   const [phase, setPhase] = useState<Phase>('opening')
   const [prepared, setPrepared] = useState(false)
-  useLayoutEffect(() => {
-    const stage = root.current!
-    const distance = stage.querySelector<HTMLElement>('.approach')!
-    const context = gsap.context(() => {
-      const timeline = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
-      if (!reduced) {
-        timeline
-          .to('.reaching', { scale: .21, yPercent: -21, ease: 'power1.out', duration: .81 }, 0)
-          .to('.title-block', { scale: .73, yPercent: -55, duration: .65 }, 0)
-          .fromTo('.arrival', { scale: .8, yPercent: 20 }, { scale: 1, yPercent: 0, duration: .57, ease: 'power1.out' }, .34)
-      }
-      timeline
-        .to('.title-block', { autoAlpha: 0, duration: .37 }, .045)
-        .to('.reaching', { autoAlpha: 0, duration: reduced ? .26 : .34 }, reduced ? .24 : .45)
-        .fromTo('.developers', { autoAlpha: 0 }, { autoAlpha: 1, duration: .37 }, .34)
-        .fromTo('.choices', { autoAlpha: 0 }, { autoAlpha: 1, duration: .24 }, .5)
-        .fromTo('#developer-title', { autoAlpha: 0 }, { autoAlpha: 1, duration: .2 }, .72)
-        .to('.opening', { autoAlpha: 0, duration: .01 }, .8)
-        .set('.opening', { visibility: 'hidden' }, 1)
+  const [entered, setEntered] = useState(false)
 
-      function render(progress: number) {
-        timeline.progress(progress)
-        if (progress > .02) setPrepared(true)
-        setPhase(progress >= .72 ? 'developers' : progress >= .32 ? 'reveal' : 'opening')
-      }
-      const trigger = ScrollTrigger.create({
-        trigger: stage,
-        start: 'top top',
-        end: () => '+=' + distance.offsetHeight,
-        onUpdate: self => render(self.progress),
-        onRefresh: self => render(self.progress),
-      })
-      render(trigger.progress)
-    }, stage)
-    return () => context.revert()
-  }, [root, reduced])
-  return { phase, prepared }
+  useLayoutEffect(() => {
+    const container = root.current!
+    const approach = container.querySelector<HTMLElement>('.approach')!
+    const passage = container.querySelector<HTMLElement>('.passage')
+    const stage = container.querySelector<HTMLElement>('.stage')!
+    let near = approach.offsetHeight, far = passage?.offsetHeight ?? 0
+    let width = stage.clientWidth
+    let position = 0
+    let entry: gsap.core.Timeline, path: gsap.core.Timeline | undefined
+
+    function build() {
+      return gsap.context(() => {
+        entry = entranceTimeline(reduced)
+        path = selected ? passageTimeline(container, selected, reduced) : undefined
+      }, container)
+    }
+    let scene = build()
+
+    function sync() {
+      // A resize can clamp scrollY before the ResizeObserver fires. Preserve
+      // the last position from the original layout until the new one is ready.
+      if (near !== approach.offsetHeight || width !== stage.clientWidth) return
+      const previous = position
+      const y = Math.max(0, window.scrollY)
+      position = y <= near || !far ? Math.min(y / near, 1) : 1 + (y - near) / far
+      entry.progress(Math.min(position, 1))
+      path?.progress(Math.max(0, position - 1))
+      if (position > .02) setPrepared(true)
+      setPhase(position >= .72 ? 'developers' : position >= .32 ? 'reveal' : 'opening')
+      setEntered(position > 1.82)
+      if (selected && previous >= .97 && position < .97) leave()
+    }
+    const trigger = ScrollTrigger.create({ start: 0, end: () => near + far, onUpdate: sync, onRefresh: sync })
+    sync()
+
+    const resize = new ResizeObserver(() => {
+      if (approach.offsetHeight === near && stage.clientWidth === width) return
+      near = approach.offsetHeight
+      far = passage?.offsetHeight ?? 0
+      width = stage.clientWidth
+      const top = position < 1 ? near * position : near + (position - 1) * far
+      scene.revert()
+      scene = build()
+      window.scrollTo({ top, behavior: 'instant' })
+      trigger.refresh()
+      sync()
+    })
+    resize.observe(stage)
+    resize.observe(approach)
+    return () => {
+      resize.disconnect()
+      trigger.kill()
+      scene.revert()
+    }
+  }, [root, selected, reduced, leave])
+  return { phase, prepared, entered }
 }
