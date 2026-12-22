@@ -20,4 +20,4 @@ The only supplied identity information is the two first names and the shared rol
 
 ## Typography
 
-Locally bundled Instrument Serif, Inter and IBM Plex Mono are supplied by Fontsource. The SIL Open Font License texts for each are included in `public/licenses/`.
+Locally bundled Instrument Serif, Inter and IBM Plex Mono come from Fontsource 5.3.2 (Inter, IBM Plex Mono) and 5.3.1 (Instrument Serif). The Latin WOFF2 files in `src/assets/fonts/` are preloaded by the opening. The SIL Open Font License texts for each are included in `public/licenses/`.
