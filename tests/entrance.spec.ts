@@ -140,6 +140,14 @@ test('motion preference disables GPU animation and partial scroll transforms', a
   await expect(page.locator('.sculptures')).toBeHidden()
   await page.locator('[data-person=asrith]').click()
   await expect(page.locator('.guide .hand')).toHaveCSS('animation-name', 'none')
+  // A visitor may pause anywhere, including where the static portrait
+  // swaps sides. The incoming name must cover that change of position.
+  for (const position of [1.35, 1.48, 1.52, 1.55, 1.6, 1.7]) {
+    await scroll(page, position)
+    const opacities = await page.locator('.artwork, .title-plate').evaluateAll(elements =>
+      elements.map(element => Number(getComputedStyle(element).opacity)))
+    expect(opacities[0] + opacities[1]).toBeGreaterThan(.4)
+  }
   await page.locator('.advance').click()
   await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
   await page.getByRole('button', { name: 'Motion off' }).click()
@@ -265,4 +273,22 @@ test('preserves the active selection and recenters after rotation', async ({ liv
   }
   await page.getByRole('button', { name: 'Choose another' }).click()
   await expect(page.getByRole('button', { name: /Asrith/ })).toBeFocused()
+})
+
+test('static portraits survive a lost graphics context', async ({ live: page }) => {
+  await open(page)
+  await scroll(page, 1)
+  const gpu = page.locator('.sculptures')
+  await expect(gpu).toHaveAttribute('data-ready', 'true')
+  await gpu.evaluate(node => {
+    const gl = (node as HTMLCanvasElement).getContext('webgl2')!
+    const extension = gl.getExtension('WEBGL_lose_context')
+    if (extension) extension.loseContext()
+    else node.dispatchEvent(new Event('webglcontextlost'))
+  })
+  await expect(gpu).toBeHidden()
+  await expect(page.locator('.poster').first()).toBeVisible()
+  await page.locator('[data-person=sushanth]').click()
+  await scroll(page, 2)
+  await expect(page.getByRole('heading', { name: 'Sushanth' })).toBeVisible()
 })

@@ -40,5 +40,7 @@ export function passageTimeline(root: HTMLElement, person: Profile, reduced: boo
         width * (compact ? .8 : .56) / exhibition.offsetHeight),
       transformOrigin: origin, ...move,
     }, reduced ? .39 : 0)
-    .fromTo('.title-plate', { autoAlpha: 0 }, { autoAlpha: 1, duration: .39 }, .42)
+    // Fill the gap while the still portrait is invisible and changes sides.
+    .fromTo('.title-plate', { autoAlpha: 0 }, { autoAlpha: 1, duration: reduced ? .21 : .39 },
+      reduced ? .29 : .42)
 }
