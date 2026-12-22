@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+.env*
+coverage/
+test-results/
+playwright-report/
+.cache/
+assets/photographs/*
+!assets/photographs/README.md
