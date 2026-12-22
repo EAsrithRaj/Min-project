@@ -1,0 +1,233 @@
+import { expect, test as base, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+const test = base.extend<{ live: Page }>({
+  live: async ({ page, baseURL }, use) => {
+    const errors: string[] = []
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('response', response => { if (!response.ok() && response.status() >= 400) errors.push(response.url()) })
+    page.on('request', request => {
+      if (request.url().startsWith('http') && !request.url().startsWith(baseURL!)) errors.push('Remote resource ' + request.url())
+    })
+    await use(page)
+    expect(errors).toEqual([])
+  },
+})
+
+async function open(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'The Dark Archive' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function scroll(page: Page, position: number) {
+  await page.evaluate(t => {
+    const intro = document.querySelector<HTMLElement>('.approach')!.offsetHeight
+    const guide = document.querySelector<HTMLElement>('.passage')?.offsetHeight || 0
+    window.scrollTo(0, t <= 1 ? intro * t : intro + guide * (t - 1))
+  }, position)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
+
+async function checkBounds(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+  const boxes = await page.locator('button:visible:not([inert] button), h1:visible, #chosen-name:visible')
+    .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(({left,right,top,bottom}) => ({left,right,top,bottom})))
+  for (const box of boxes) {
+    expect(box.left).toBeGreaterThanOrEqual(-1)
+    expect(box.top).toBeGreaterThanOrEqual(-1)
+    expect(box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+    expect(box.right).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
+  }
+}
+
+test('local opening, scroll recession, reveal and reverse', async ({ live: page }) => {
+  await open(page)
+  await checkBounds(page)
+  await expect(page.locator('.sculptures')).toHaveCount(0)
+  const hands = page.locator('.reaching .hand')
+  expect(await hands.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalWidth))).toEqual([1650, 1662])
+  const wide = (await hands.first().boundingBox())!.width
+  await scroll(page, .42)
+  expect((await hands.first().boundingBox())!.width).toBeLessThan(wide * .8)
+  await scroll(page, 1)
+  await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
+  await expect(page.locator('.opening')).toBeHidden()
+  await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
+  const [left, right] = await page.locator('.profile').all()
+  expect((await left.boundingBox())!.x).toBeLessThan((await right.boundingBox())!.x)
+  await checkBounds(page)
+  await scroll(page, 0)
+  await expect(page.locator('#archive-title')).toBeVisible()
+  expect((await hands.first().boundingBox())!.width).toBeCloseTo(wide, 1)
+})
+
+for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god', -1]] as const) {
+  test(name + ' selection, guide direction, title and return', async ({ live: page }, info) => {
+    const tap = info.project.use.hasTouch
+    const activate = async (key: RegExp) => {
+      const button = page.getByRole('button', { name: key })
+      if (tap) await button.tap()
+      else await button.click()
+    }
+    await open(page)
+    await scroll(page, 1)
+    await activate(new RegExp(name))
+    await expect(page.locator('.guide .hand--' + hand)).toBeVisible()
+    await expect(page.locator('.sequence')).toHaveAttribute('data-selected', name.toLowerCase())
+    await expect(page.getByRole('button', { name: 'Scroll to enter' })).toBeFocused()
+    const width = page.viewportSize()!.width
+    const first = (await page.locator('.travel').boundingBox())!
+    await scroll(page, 1.53)
+    const middle = (await page.locator('.travel').boundingBox())!
+    expect(direction * (middle.x - first.x)).toBeLessThan(-10)
+    if (tap) expect(middle.y).toBeLessThan(0)
+    else {
+      const incoming = (await page.locator('.title-plate').boundingBox())!
+      expect(incoming.x * direction).toBeGreaterThan(0)
+    }
+    await scroll(page, 2)
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(page.locator('.guide')).toBeHidden()
+    const title = (await page.locator('#chosen-name').boundingBox())!
+    if (tap) expect(title.x + title.width / 2).toBeCloseTo(width / 2, 0)
+    else expect((title.x + title.width / 2 - width / 2) * direction).toBeGreaterThan(width * .15)
+    await checkBounds(page)
+    await activate(/Choose another/)
+    await expect(page.locator('.passage')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(name) })).toBeFocused()
+    await scroll(page, 0)
+    await expect(page.locator('.developers')).toBeHidden()
+  })
+}
+
+test('automatic WCAG checks at the opening and choice', async ({ live: page }) => {
+  await open(page)
+  const audit = async () => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+    expect(violations.map(v => [v.id, v.nodes.map(node => [node.target, node.failureSummary])])).toEqual([])
+  }
+  await audit()
+  await scroll(page, 1)
+  await audit()
+})
+
+test('motion preference disables GPU animation and partial scroll transforms', async ({ live: page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  await expect(page.getByRole('button', { name: 'Motion off' })).toHaveAttribute('aria-pressed', 'false')
+  const hands = page.locator('.reaching')
+  const start = (await hands.boundingBox())!
+  await scroll(page, .32)
+  expect((await hands.boundingBox())!.width).toBeCloseTo(start.width)
+  await page.locator('.advance').click()
+  await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
+  await expect(page.locator('.poster').first()).toBeVisible()
+  await expect(page.locator('.sculptures')).toBeHidden()
+  await page.locator('[data-person=asrith]').click()
+  await expect(page.locator('.guide .hand')).toHaveCSS('animation-name', 'none')
+  await page.locator('.advance').click()
+  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await page.getByRole('button', { name: 'Motion off' }).click()
+  await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await page.getByRole('button', { name: 'Motion on' }).click()
+  await expect(page.locator('.poster').last()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+})
+
+test('fallback keeps both profiles and both paths without WebGL', async ({ live: page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value(this: HTMLCanvasElement, id: string, ...args: unknown[]) {
+        if (id.includes('webgl')) return null
+        return Reflect.apply(getContext, this, [id, ...args])
+      },
+    })
+  })
+  await open(page)
+  await scroll(page, 1)
+  await expect(page.locator('.sculptures')).toBeHidden()
+  await expect.poll(() => page.locator('.poster').evaluateAll(canvases => canvases.every(node => {
+    const canvas = node as HTMLCanvasElement
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+    return data.some((value, i) => i % 4 === 3 && value > 100)
+  }))).toBe(true)
+  for (const name of ['Sushanth', 'Asrith']) {
+    await page.getByRole('button', { name: new RegExp(name) }).click()
+    await scroll(page, 2)
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+    await page.locator('.advance').click()
+  }
+})
+
+test('keyboard progression, focused spotlights, exit and replay', async ({ live: page, browserName }) => {
+  await open(page)
+  const next = page.locator('.advance')
+  const left = page.locator('[data-person=sushanth]')
+  const right = page.locator('[data-person=asrith]')
+  await next.focus()
+  await page.keyboard.press('Enter')
+  await expect(left).toBeFocused()
+  await expect(page.locator('.developers')).toHaveAttribute('data-highlight', 'sushanth')
+  await page.keyboard.press('ArrowRight')
+  await expect(right).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(left).toBeFocused()
+  // macOS WebKit defaults to Option + Tab for non-text controls.
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  await page.keyboard.press(tab)
+  await expect(right).toBeFocused()
+  await expect(page.locator('.developers')).toHaveAttribute('data-highlight', 'asrith')
+  await page.keyboard.press('Space')
+  await expect(page.locator('.guide .hand--adam')).toBeVisible()
+  await expect(next).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(right).toBeFocused()
+  await page.keyboard.press('Shift+' + tab)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.guide .hand--god')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Sushanth' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(left).toBeFocused()
+})
+
+test('artwork attribution, dismiss, index and reverse scroll', async ({ live: page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Artwork info' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Public domain')
+  await expect(page.getByRole('dialog')).toContainText('Michelangelo')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Index' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Asrith' }).click()
+  await expect(page.locator('.guide .hand--adam')).toBeVisible()
+  await scroll(page, 2)
+  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await page.getByRole('button', { name: 'Index' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sushanth' }).click()
+  await expect(page.locator('.guide .hand--god')).toBeVisible()
+  await scroll(page, 1.65)
+  await scroll(page, .9)
+  await expect(page.locator('.passage')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to opening' }).click()
+  await expect(page.locator('#archive-title')).toBeVisible()
+})
+
+test('pointer light follows hover on either side', async ({ live: page }) => {
+  await open(page)
+  await scroll(page, 1)
+  const lamps = page.locator('.light')
+  for (const i of [0, 1]) {
+    await page.locator('.profile').nth(i).hover()
+    await expect(lamps.nth(i)).toHaveCSS('opacity', '1')
+    await expect(lamps.nth(1 - i)).toHaveCSS('opacity', '0.45')
+    await expect(page.locator('.profile').nth(i)).toHaveCSS('color', 'rgb(255, 255, 255)')
+  }
+  await page.mouse.move(5, 5)
+  await expect(lamps.first()).toHaveCSS('opacity', '0.75')
+})

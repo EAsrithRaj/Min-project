@@ -1,0 +1,37 @@
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { defineConfig } from '@playwright/test'
+
+const baseURL = 'http://127.0.0.1:4178'
+// Keep Firefox's macOS application data in the test workspace, separate
+// from personal profiles. Its -profile switch only isolates the profile itself.
+const firefoxHome = resolve('.cache/playwright-home')
+if (process.platform === 'darwin') mkdirSync(firefoxHome, { recursive: true })
+const firefoxLaunch = process.platform === 'darwin'
+  ? { env: { ...process.env, CFFIXED_USER_HOME: firefoxHome } }
+  : {}
+
+export default defineConfig({
+  testDir: './tests',
+  reporter: 'list',
+  timeout: 25_000,
+  workers: 2,
+  use: {
+    baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure',
+    actionTimeout: 5_000,
+  },
+  webServer: {
+    command: 'npm run preview -- --host 127.0.0.1 --port 4178 --strictPort',
+    url: baseURL,
+    reuseExistingServer: false,
+  },
+  projects: [
+    { name: 'desktop', use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1440, height: 900 } } },
+    { name: 'laptop', use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1280, height: 800 } } },
+    { name: 'phone', use: { browserName: 'chromium', channel: 'chromium', isMobile: true, hasTouch: true, deviceScaleFactor: 3,
+      viewport: { width: 390, height: 844 } } },
+    { name: 'webkit-phone', use: { browserName: 'webkit', isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+      viewport: { width: 390, height: 844 } } },
+    { name: 'firefox', use: { browserName: 'firefox', launchOptions: firefoxLaunch, viewport: { width: 1440, height: 900 } } },
+  ],
+})
