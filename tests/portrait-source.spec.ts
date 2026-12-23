@@ -12,6 +12,7 @@ test('local cutouts become particles and unusable input returns to the anonymous
     await dev.listen()
     const url = dev.resolvedUrls!.local[0]
     expect((await request.get(url + 'assets/photographs/README.md')).status()).toBe(403)
+    expect((await request.get(url + 'assets/project-imagery/README.md')).status()).toBe(403)
     await page.goto(url)
     const results = await page.evaluate(async study => {
       const modulePath = '/src/components/particle-portrait/photograph.ts'

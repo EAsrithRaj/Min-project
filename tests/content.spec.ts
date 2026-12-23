@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { profiles } from '../src/data'
-import { emailHref, localFile, projectHref, socialHref } from '../src/data/links'
+import { cvHref, emailHref, localFile, projectHref, socialHref } from '../src/data/links'
 
 test('profile order, contact mapping and interests match the approved records', () => {
   expect(profiles.map(p => p.name)).toEqual(['Sushanth', 'Asrith'])
@@ -35,6 +35,9 @@ test('invalid contact, download and project destinations do not become links', (
   expect(projectHref('caseStudy', '/work/test')).toBe('/work/test')
   expect(localFile('https://example.org/cv.pdf')).toBeNull()
   expect(localFile('/assets/cv.pdf')).toBe('/assets/cv.pdf')
+  expect(cvHref('/assets/cv.pdf?no-inline')).toBe('/assets/cv.pdf?no-inline')
+  expect(cvHref('/assets/image.webp?name=cv.pdf')).toBeNull()
+  expect(cvHref('https://example.org/cv.pdf')).toBeNull()
 })
 
 test('a standalone card publishes all ten fields only after attribution', async ({ page }) => {
@@ -85,14 +88,15 @@ test('optional sections hide cleanly and can each be filled without editing the 
     const blank = {
       ...profiles[0], name: 'TEST', introduction: ' ', about: ' ', projects: [], interests: [],
       skills: [{ category: 'CATEGORY', items: ['  '] }], experience: [{ title: ' ' }],
-      education: [], cv: '//example.org/file.pdf',
+      education: [], cv: '//example.org/file.pdf', contact: { email: '', github: '', linkedin: '' },
     }
     const render = (person: typeof profiles[number]) => renderToStaticMarkup(createElement(Portfolio, {
       person, active: true, onTop() {}, onChange() {},
     }))
     await page.setContent(render(blank))
     await expect(page.locator('.portfolio section')).toHaveCount(0)
-    await expect(page.locator('a[download], .portfolio img')).toHaveCount(0)
+    await expect(page.locator('#contact, .portfolio a, .portfolio img')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Switch profile' })).toBeVisible()
     await page.setContent(render({
       ...blank, introduction: 'INTRO', about: 'ABOUT', photograph: { src: '/photo.webp', alt: 'PHOTO' },
       skills: [{ category: 'CATEGORY', items: ['SKILL'] }],
@@ -106,7 +110,7 @@ test('optional sections hide cleanly and can each be filled without editing the 
     await expect(page.locator('#experience')).toContainText('DETAIL')
     await expect(page.locator('#education')).toContainText('COURSE')
     await expect(page.getByRole('link', { name: 'Download CV' })).toHaveAttribute('href', '/file.pdf')
-    await expect(page.locator('a[download]')).toHaveCount(1)
+    await expect(page.locator('a[download]')).toHaveAttribute('download', 'TEST-CV.pdf')
   } finally {
     await dev.close()
   }

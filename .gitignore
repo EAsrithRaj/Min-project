@@ -9,3 +9,5 @@ playwright-report/
 .cache/
 assets/photographs/*
 !assets/photographs/README.md
+assets/project-imagery/*
+!assets/project-imagery/README.md

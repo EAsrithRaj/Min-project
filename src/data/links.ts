@@ -18,6 +18,13 @@ export function localFile(value?: string | null) {
   return value
 }
 
+export function cvHref(value: string | null) {
+  const file = localFile(value)
+  // Vite keeps ?no-inline on development URLs. Check the file extension
+  // on the path alone and retain the import's full URL for the download.
+  return file && /\.pdf$/i.test(file.split(/[?#]/, 1)[0]) ? file : null
+}
+
 export function projectHref(kind: 'live' | 'github' | 'caseStudy', value?: string) {
   if (!value || /[\s\\]/.test(value)) return null
   if (kind === 'caseStudy' && localFile(value)) return value
