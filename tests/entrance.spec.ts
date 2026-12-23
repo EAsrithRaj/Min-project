@@ -1,5 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { readProfiles } from './read-profiles'
+import { cvHref } from '../src/data/links'
 
 const test = base.extend<{ live: Page }>({
   live: async ({ page, baseURL }, use) => {
@@ -131,10 +133,11 @@ test('automatic WCAG checks across the entrance, dialogs and chosen title', asyn
 test('automatic WCAG checks across both exhibitions, interests and contact areas', async ({ live: page }) => {
   for (const id of ['asrith', 'sushanth']) {
     await page.goto('/?profile=' + id)
+    await expect(page.locator('.portfolio')).toBeAttached()
     await page.evaluate(() => document.fonts.ready)
-    for (const target of ['#projects', '#interests', '#contact']) {
-      await page.locator(target).evaluate(section => section.scrollIntoView({ behavior: 'instant' }))
-      await expect(page.locator(target)).toBeInViewport()
+    for (const target of await page.locator('.portfolio > [id]').all()) {
+      await target.evaluate(section => section.scrollIntoView({ behavior: 'instant' }))
+      await expect(target).toBeInViewport()
       await audit(page)
     }
   }
@@ -145,10 +148,14 @@ test('profile index offers only visible sections and sends keyboard focus there'
   await page.goto('/?profile=sushanth')
   const menu = page.getByRole('button', { name: 'Index' })
   const group = page.getByRole('group', { name: 'This portfolio' })
-  for (const section of ['Projects', 'Interests', 'Contact']) {
+  await expect(page.locator('#contact')).toBeAttached()
+  const names = await page.locator('.portfolio > [id]').evaluateAll(nodes =>
+    nodes.map(node => node.id[0].toUpperCase() + node.id.slice(1)))
+  expect(names).toContain('Interests')
+  for (const section of names) {
     await menu.click()
-    await expect(group.getByRole('button')).toHaveCount(3)
-    if (section === 'Projects') await audit(page)
+    await expect(group.getByRole('button')).toHaveCount(names.length)
+    if (section === names[0]) await audit(page)
     const shortcut = group.getByRole('button', { name: section, exact: true })
     await shortcut.focus()
     await page.keyboard.press('Enter')
@@ -320,6 +327,7 @@ test('preserves the active selection and recenters after rotation', async ({ liv
 })
 
 test('portfolio contact follows each selection and returns to the right title and profile', async ({ live: page }) => {
+  const profiles = await readProfiles()
   await open(page)
   await scroll(page, 1)
   for (const [name, email, handle, linkedin] of [
@@ -343,7 +351,8 @@ test('portfolio contact follows each selection and returns to the right title an
     await expect(mail).toHaveAttribute('href', 'mailto:' + email)
     await mail.scrollIntoViewIfNeeded()
     await expect(mail).toBeInViewport({ ratio: .99 })
-    await expect(portfolio.getByText(/Download CV/i)).toHaveCount(0)
+    const person = profiles.find(profile => profile.name === name)!
+    await expect(portfolio.getByRole('link', { name: 'Download CV' })).toHaveCount(cvHref(person.cv) ? 1 : 0)
     await portfolio.getByRole('button', { name: 'Back to top' }).click()
     await expect(hero).toBeInViewport({ ratio: .99 })
     await expect(page.locator('.advance')).toBeFocused()
@@ -371,7 +380,8 @@ test('static portraits survive a lost graphics context', async ({ live: page }) 
   await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
 })
 
-test('each portfolio shows only its own interest and three non-interactive reserved slots', async ({ live: page }) => {
+test('each portfolio uses its own interest and project records, and reserved slots stay inert', async ({ live: page }) => {
+  const profiles = await readProfiles()
   await open(page)
   await scroll(page, 1)
   for (const [name, interest, illustration] of [['Asrith', 'Formula 1', 'flag'], ['Sushanth', 'Video games', 'controller']]) {
@@ -380,16 +390,30 @@ test('each portfolio shows only its own interest and three non-interactive reser
     const portfolio = page.getByRole('region', { name: name + ' portfolio', exact: true })
     await expect(portfolio).toBeAttached()
     await page.getByRole('button', { name: 'Explore portfolio' }).click()
-    await expect(portfolio.locator('#projects-heading')).toBeInViewport()
-    await expect(portfolio.locator('[data-reserved]')).toHaveCount(3)
-    await expect(portfolio.locator('.project-card a, .project-card button, .project-record')).toHaveCount(0)
-    await expect(portfolio.locator('.introduction, .details, [download]')).toHaveCount(0)
+    const person = profiles.find(profile => profile.name === name)!
+    await expect(portfolio.locator('.introduction')).toHaveCount(person.introduction.trim() ? 1 : 0)
+    await expect(portfolio.locator('#projects')).toHaveCount(person.projects.length ? 1 : 0)
+    if (person.projects.length && !person.introduction.trim()) {
+      await expect(portfolio.locator('#projects-heading')).toBeInViewport()
+    }
+    const cards = portfolio.getByRole('article')
+    await expect(cards).toHaveCount(person.projects.length)
+    for (const [index, record] of person.projects.entries()) {
+      const card = cards.nth(index)
+      if (record.title?.trim() && record.contribution?.trim()) {
+        await expect(card.getByRole('heading')).toHaveText(record.title.trim())
+        await expect(card).toContainText(record.contribution.trim())
+      } else {
+        await expect(card).toHaveAttribute('data-reserved', 'true')
+        await expect(card.locator('a, button, .project-record')).toHaveCount(0)
+      }
+    }
     for (const image of await portfolio.locator('.project-card img').all()) {
       await image.scrollIntoViewIfNeeded()
       await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     }
-    await expect(portfolio.locator('.interest h2')).toHaveText(interest)
-    const art = portfolio.locator('.interest img')
+    await expect(portfolio.locator('.interest h2').first()).toHaveText(interest)
+    const art = portfolio.locator('.interest img').first()
     await art.scrollIntoViewIfNeeded()
     await expect(art).toHaveAttribute('src', new RegExp(illustration + '-.*webp'))
     await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)

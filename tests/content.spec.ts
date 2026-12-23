@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { profiles } from '../src/data'
+import { readProfiles } from './read-profiles'
 import { cvHref, emailHref, localFile, projectHref, socialHref } from '../src/data/links'
 
-test('profile order, contact mapping and interests match the approved records', () => {
+test('profile order, contact mapping and interests match the approved records', async () => {
+  const profiles = await readProfiles()
   expect(profiles.map(p => p.name)).toEqual(['Sushanth', 'Asrith'])
   const expected = [
     ['Video games', 'sushanthbaikani@gmail.com', 'https://github.com/sushanth376',
@@ -77,6 +78,7 @@ test('a standalone card publishes all ten fields only after attribution', async 
 })
 
 test('optional sections hide cleanly and can each be filled without editing the UI', async ({ page }) => {
+  const profiles = await readProfiles()
   const { createServer } = await import('vite')
   const { createElement } = await import('react')
   const { renderToStaticMarkup } = await import('react-dom/server')
@@ -86,7 +88,7 @@ test('optional sections hide cleanly and can each be filled without editing the 
   try {
     const { Portfolio } = await dev.ssrLoadModule('/src/components/portfolio/Portfolio.tsx')
     const blank = {
-      ...profiles[0], name: 'TEST', introduction: ' ', about: ' ', projects: [], interests: [],
+      ...profiles[0], name: 'TEST', introduction: ' ', about: ' ', photograph: null, projects: [], interests: [],
       skills: [{ category: 'CATEGORY', items: ['  '] }], experience: [{ title: ' ' }],
       education: [], cv: '//example.org/file.pdf', contact: { email: '', github: '', linkedin: '' },
     }
