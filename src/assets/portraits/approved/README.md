@@ -1,3 +1,3 @@
-# Public portrait derivatives
+# Public About photographs
 
-No personal photographs have been supplied. An About photo and a transparent particle cutout are independent inputs. See [photo preparation](../../../../assets/photographs/README.md) and [the editing guide](../../../../docs/content.md). Keep originals in private storage.
+Only prepared images approved for the optional About section belong here. Keep original photographs in private storage. The [GLBs](../../../../public/models/) supply the selector and particle portraits. See [portrait preparation](../../../../assets/photographs/README.md) and [the editing guide](../../../../docs/content.md).

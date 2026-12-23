@@ -38,6 +38,28 @@
 .sculptures { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden }
 .sculptures[data-ready] { visibility: visible }
 .portraits:has([data-ready]) .poster { visibility: hidden }
+[data-portrait] .sculptures { width: 50% }
+[data-portrait="asrith"] .sculptures { left: 50% }
+[data-portrait] .lights { opacity: .14 }
+[data-portrait] .poster[data-lit="true"] { filter: none }
+.assembly-ring, .bust-error {
+  position: absolute;
+  top: 50%;
+  left: 25%;
+  translate: -50% -50%;
+  color: #dec6a1;
+  white-space: nowrap;
+}
+.portraits [data-person-id="asrith"] { left: 75% }
+.assembly-ring {
+  display: grid;
+  place-items: center;
+  width: calc(var(--height) * .325);
+  aspect-ratio: 1;
+}
+.assembly-ring svg { width: 100%; height: 100%; position: absolute; inset: 0; stroke-width: .65 }
+.assembly-ring .caption { font-size: clamp(9px, calc(var(--height) * .022), 14px); color: var(--ivory) }
+.bust-error { white-space: normal; color: var(--ash-text) }
 
 /* A soft shaft above each bust and the light it casts on the floor. */
 .light {
@@ -53,7 +75,9 @@
   filter: blur(8px);
 }
 .light::after {
-  background: radial-gradient(ellipse 42% 3% at 50% 93%, #e1bc8350, #d6ae7318 48%, transparent 89%);
+  background:
+    radial-gradient(ellipse calc(var(--height) * .245) 1.3% at 50% 91.4%, #080706, #080706c7 68%, transparent),
+    radial-gradient(ellipse 42% 3% at 50% 91.5%, #e1bc8350, #d6ae7318 48%, transparent 89%);
 }
 .profile {
   display: flex;

@@ -1,10 +1,8 @@
-import { sculpt } from './cloud'
-import type { Study } from '../../assets/portraits/temporary/studies'
+import { sculpt, type SampleJob } from './cloud'
 
-interface Job { studies: Study[]; compact: boolean }
-
-self.onmessage = ({ data }: MessageEvent<Job>) => {
-  const clouds = data.studies.map(study => sculpt(study, data.compact))
-  const transfer = clouds.flatMap(cloud => [cloud.positions.buffer, cloud.attributes.buffer])
-  self.postMessage(clouds, { transfer })
+self.onmessage = ({ data }: MessageEvent<SampleJob>) => {
+  const points = sculpt(data, fraction => self.postMessage(fraction))
+  self.postMessage(points, { transfer: [
+    points.positions.buffer, points.normals.buffer, points.shades.buffer,
+  ] })
 }

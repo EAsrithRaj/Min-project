@@ -1,4 +1,3 @@
-import { rising } from '../../assets/portraits/temporary/studies'
 import type { Profile } from '../profile'
 import { projects } from './projects'
 
@@ -6,7 +5,7 @@ export const sushanth: Profile = {
   id: 'sushanth',
   name: 'Sushanth',
   role: 'Engineer',
-  portrait: { kind: 'sculpture', study: rising },
+  portrait: '/models/sushanth-bust.glb',
   hand: 'god',
   side: 'left',
   introduction: '',

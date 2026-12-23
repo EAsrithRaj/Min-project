@@ -9,7 +9,7 @@ export default defineConfig({
       // approved derivatives in src/assets belong in a browser.
       deny: [
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
-        '**/assets/photographs/**', '**/assets/project-imagery/**',
+        '**/assets/photographs/**', '**/assets/project-imagery/**', '**/.cache/busts/**',
       ],
     },
   },

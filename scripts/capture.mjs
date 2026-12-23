@@ -97,16 +97,17 @@ async function capture(width, height, prefix, fallback = false) {
   }
   if (!touch && !fallback) {
     await scroll(.53)
-    await page.waitForSelector('.sculptures[data-ready]')
+    await page.waitForSelector('.sculptures[data-ready="true"]')
     await shot('recession')
   }
   await scroll(1)
-  await page.waitForSelector(fallback ? '.poster[width]' : '.sculptures[data-ready]')
+  await page.waitForSelector(fallback ? '.poster[width]' : '.sculptures[data-ready="true"]')
   await shot(fallback ? 'fallback' : 'selection')
   if (fallback) {
     await page.locator('[data-person="sushanth"]').click()
     await scroll(2)
     await page.waitForSelector('#chosen-name')
+    await page.waitForSelector('.portraits[data-render="settled"]')
     await shot('sushanth-title')
     await decodeImages()
     await section('#projects', 'sushanth-projects')
@@ -130,6 +131,7 @@ async function capture(width, height, prefix, fallback = false) {
       }
       await scroll(2)
       await page.waitForSelector('#chosen-name')
+      await page.waitForSelector('.portraits[data-render="settled"]')
       assert.equal((await page.locator('#chosen-name').innerText()).toLowerCase(), id)
       await shot(id + '-title')
       if (id === 'asrith') {

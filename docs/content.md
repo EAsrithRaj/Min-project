@@ -13,7 +13,7 @@ The [shared types](../src/data/profile.ts) describe all fields. The [display ord
 
 Both professional titles are **Engineer**. Asrith’s interest is **Formula 1**. Sushanth’s is **Video games**. Each title and contact area uses that person’s supplied GitHub, LinkedIn and email address.
 
-The illuminated busts are anonymous. Neither developer has supplied a biography, photograph, skills, education, employment history, project record, project preview or CV. Those fields are empty. Each exhibition intentionally has three numbered **Reserved** spaces. The sculptures inside those frames are decorative. No profile claims credit for them.
+The illuminated busts were fitted to the developers’ supplied views. Reference photos stay outside the site. Biography, About photo, skills, education, employment history, project record, project preview and CV fields remain empty. Each exhibition has three numbered **Reserved** spaces. The sculptures inside those frames are decorative.
 
 ## Fill a profile
 
@@ -24,7 +24,7 @@ Only add material the developer has approved for public use. A hidden field can 
 | `introduction` | Short text below the name and before the exhibition. Leave `''` to omit it. |
 | `about` | Approved biography. Paragraph breaks are preserved. |
 | `photograph` | An optional `{ src, alt }` image for About. An approved photo or text makes About visible. |
-| `portrait` | The separate particle source. Follow the [portrait instructions](../assets/photographs/README.md) to use a cutout. Each person can retain the anonymous bust independently. |
+| `portrait` | Local [bust GLB](../public/models/) shared by the selector and particle portrait. See [portrait preparation](../assets/photographs/README.md) for its geometry and orientation. |
 | `skills` | An array of `{ category, items }`. Use an array of skill names for `items`. Empty groups disappear. |
 | `experience` and `education` | Two independent arrays in display order. Each entry needs `title` and may include `organization`, `period` and `description`. |
 | `interests` | An array of `{ name, illustration, description }`. Only the name is required. The local illustrations are `flag` and `controller`. |

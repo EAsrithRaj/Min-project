@@ -127,12 +127,12 @@ export function Entrance() {
             onReset={() => navigate('opening')} />
           <Opening />
           <Developers onChoose={navigate} selected={selected} prepared={prepared} active={onScreen && phase !== 'opening' && !panel}
-            still={reduced} interactive={choosing && !selected} />
+            still={reduced} entered={entered} interactive={choosing && !selected} />
           {selected && <>
             <Guide key={selected.id} profile={selected} />
             <TitlePlate person={selected} visible={entered} />
           </>}
-          <Atmosphere still={reduced || !!panel || !onScreen} />
+          {(!choosing || entered) && <Atmosphere still={reduced || !!panel || !onScreen} />}
           <SceneControls step={step} entered={entered} onAction={advance} onReturn={showChoices}
             onArtwork={() => setPanel('artwork')} />
           <p className="sr-only" role="status">

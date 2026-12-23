@@ -1,8 +1,9 @@
-import { useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useState, type KeyboardEvent } from 'react'
 import { profiles } from '../../data'
 import type { Profile, ProfileId } from '../../data/profile'
-import { Portraits } from '../particle-portrait/Portraits'
 import './developers.css'
+
+const Portraits = lazy(() => import('../particle-portrait/Portraits'))
 
 interface DevelopersProps {
   onChoose: (choice: Profile) => void
@@ -10,6 +11,7 @@ interface DevelopersProps {
   prepared: boolean
   active: boolean
   interactive: boolean
+  entered: boolean
   still: boolean
 }
 
@@ -21,14 +23,15 @@ function pointToProfile(event: KeyboardEvent<HTMLDivElement>) {
   buttons[event.key === 'ArrowLeft' ? 0 : 1].focus({ preventScroll: true })
 }
 
-export function Developers({ onChoose, selected, prepared, active, interactive, still }: DevelopersProps) {
+export function Developers({ onChoose, selected, prepared, active, interactive, entered, still }: DevelopersProps) {
   const [hover, setHover] = useState<ProfileId | null>(null)
   const [focus, setFocus] = useState<ProfileId | null>(null)
   const highlight = selected?.id ?? (interactive ? hover ?? focus : null)
   return (
-    <section className="developers" aria-labelledby="developer-title" data-highlight={highlight} inert={!interactive}>
+    <section className="developers" aria-labelledby="developer-title" data-highlight={highlight}
+      data-portrait={entered ? selected?.id : undefined} inert={!interactive}>
       <h2 id="developer-title" className="caption">Select a developer</h2>
-      <p className="sr-only">Two abstract particle sculptures. Use the left or right arrow to change focus, then press Enter.</p>
+      <p className="sr-only">Marble busts of Sushanth and Asrith. Use the left or right arrow to change focus, then press Enter.</p>
       <div className="arrival">
         <div className="travel">
           <div className="exhibition">
@@ -36,7 +39,10 @@ export function Developers({ onChoose, selected, prepared, active, interactive, 
               <div className="lights" aria-hidden="true">
                 {profiles.map(({ id }) => <div key={id} className="light" data-lit={highlight && highlight === id} />)}
               </div>
-              {prepared && <Portraits active={active} still={still} selected={selected?.id ?? null} highlight={highlight} />}
+              {prepared && <Suspense fallback={null}>
+                <Portraits active={active} still={still} entered={entered}
+                  selected={selected?.id ?? null} highlight={highlight} />
+              </Suspense>}
             </div>
             <div className="choices" onKeyDown={pointToProfile}>
               {profiles.map(person => (

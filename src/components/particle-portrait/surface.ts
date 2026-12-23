@@ -1,72 +1,77 @@
-import type { Study } from '../../assets/portraits/temporary/studies'
+import { BufferAttribute, BufferGeometry, Matrix3, Vector3, type Mesh } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
-type Vec3 = [number, number, number]
-
-// Transverse sections, from the plinth to the crown. Each row specifies
-// elevation, half-width, front and back. Positive z faces the viewer.
-const sections = [
-  [-1.11, 1.16, .39, -.43], [-.92, 1.1, .46, -.44], [-.80, 1.05, .43, -.43],
-  [-.68, .95, .4, -.40], [-.57, .72, .34, -.38], [-.46, .45, .268, -.36],
-  [-.37, .329, .23, -.34], [-.22, .278, .188, -.335], [-.12, .256, .18, -.322],
-  [-.073, .249, .253, -.305], [-.046, .253, .413, -.304], [-.006, .26, .508, -.307],
-  [.064, .285, .51, -.318], [.112, .301, .482, -.325], [.18, .32, .501, -.36],
-  [.24, .34, .454, -.395], [.29, .355, .458, -.442], [.35, .37, .452, -.49],
-  [.44, .388, .43, -.53], [.50, .38, .421, -.54], [.585, .383, .47, -.54],
-  [.676, .38, .467, -.526], [.78, .359, .431, -.488], [.87, .32, .37, -.42],
-  [.96, .24, .282, -.32], [1.02, .15, .164, -.205], [1.05, .004, .012, -.016],
-]
-const smooth = (x: number) => {
-  const t = Math.max(0, Math.min(1, x))
-  return t * t * (3 - 2 * t)
+export interface Surface {
+  position: Float32Array
+  normal: Float32Array
+  color: Float32Array
+  density: Float32Array
+  index: Uint32Array
 }
-const bell = (x: number, radius: number) => Math.exp(-((x / radius) ** 2))
 
-export function sectionAt(y: number, study: Study) {
-  let i = 0
-  while (i < sections.length - 2 && sections[i + 1][0] < y) i++
-  const a = sections[Math.max(i - 1, 0)], b = sections[i]
-  const c = sections[i + 1], d = sections[Math.min(i + 2, sections.length - 1)]
-  const t = Math.max(0, Math.min(1, (y - b[0]) / (c[0] - b[0])))
-  function interpolate(k: number) {
-    const m = (c[k] - a[k]) * (c[0] - b[0]) / (c[0] - a[0])
-    const n = (d[k] - b[k]) * (c[0] - b[0]) / (d[0] - b[0])
-    return b[k] + t * (m + t * (3 * (c[k] - b[k]) - 2 * m - n + t * (2 * (b[k] - c[k]) + m + n)))
-  }
-  const head = smooth((y + .38) / .36)
-  const front = interpolate(2), back = interpolate(3)
-  const width = interpolate(1) * (study.breadth * head + study.shoulder * (1 - head))
-  const yaw = study.turn * (.29 + head * .71)
-  const pitch = study.inclination * head
-  const nose = .068 * bell(y - .32, .069) + .076 * bell(y - .395, .14)
-  const crest = smooth((y - .63) / .32)
+export function geometryOf(surface: Surface) {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(surface.position, 3))
+  geometry.setAttribute('normal', new BufferAttribute(surface.normal, 3))
+  geometry.setAttribute('color', new BufferAttribute(surface.color, 3))
+  geometry.setAttribute('density', new BufferAttribute(surface.density, 1))
+  geometry.setIndex(new BufferAttribute(surface.index, 1))
+  return geometry
+}
 
-  return function ring(theta: number): Vec3 {
-    const s = Math.sin(theta), c = Math.cos(theta)
-    const x = width * s
-    let z = (front + back) * .5 + (front - back) * .5 * c
-    let h = y
-    // Keep the features planar, like a sculptor's block study.
-    if (head > 0 && c > 0) {
-      z += nose * bell(s, .307) + .013 * bell(y - .388, .105) * bell(Math.abs(s) - .6, .26)
-      z -= .023 * bell(y - .485, .052) * bell(Math.abs(s) - .44, .25)
-      h += .085 * bell(y - .042, .183) * s * s
+/** Expand quantized, indexed GLB parts into one shared Y-up surface. Applying
+ * each node's transform in floating point also undoes meshopt's local scale. */
+export async function loadSurface(path: string, signal: AbortSignal): Promise<Surface> {
+  const response = await fetch(path, { signal })
+  if (!response.ok) throw new Error('Sculpture unavailable')
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
+  scene.updateMatrixWorld(true)
+  const parts: Mesh[] = []
+  let vertices = 0, indices = 0
+  scene.traverse(node => {
+    const part = node as Mesh
+    if (!part.isMesh) return
+    const { attributes, index } = part.geometry
+    vertices += attributes.position.count
+    indices += index?.count ?? attributes.position.count
+    parts.push(part)
+  })
+  try {
+    signal.throwIfAborted()
+    if (!indices) throw new Error('Empty sculpture')
+    const position = new Float32Array(vertices * 3)
+    const normal = new Float32Array(vertices * 3)
+    const color = new Float32Array(vertices * 3)
+    const density = new Float32Array(vertices)
+    const index = new Uint32Array(indices)
+    const v = new Vector3()
+    let offset = 0, cursor = 0
+    for (const { geometry, matrixWorld } of parts) {
+      if (!geometry.attributes.normal) geometry.computeVertexNormals()
+      const a = geometry.attributes
+      const transform = new Matrix3().getNormalMatrix(matrixWorld)
+      const count = a.position.count
+      for (let i = 0; i < count; i++) {
+        const start = (offset + i) * 3
+        v.fromBufferAttribute(a.position, i).applyMatrix4(matrixWorld).toArray(position, start)
+        v.fromBufferAttribute(a.normal, i).applyNormalMatrix(transform).toArray(normal, start)
+        if (a.color) v.fromBufferAttribute(a.color, i).toArray(color, start)
+        else color.fill(1, start, start + 3)
+        // Baked exposure to the portrait's viewing cone excludes the plinth,
+        // reverse and hidden surfaces. Plain replacement GLBs can omit it.
+        density[offset + i] = a._density?.getX(i) ?? Math.max(0, normal[start + 2])
+      }
+      const elements = geometry.index?.count ?? count
+      for (let i = 0; i < elements; i++) index[cursor++] = offset + (geometry.index?.getX(i) ?? i)
+      offset += count
     }
-    if (crest > 0) {
-      const wave = .75 + (.33 * c + .24 * Math.sin(4 * theta + y * 6)) * (1 - smooth((y - .89) / .16))
-      h += study.crown * crest * wave
-      z += study.crown * crest * (.42 * c + .12 * Math.cos(4 * theta + y * 7)) * (1 - smooth((y - .91) / .14))
+    return { position, normal, color, index, density }
+  } finally {
+    for (const { geometry, material } of parts) {
+      geometry.dispose()
+      for (const part of Array.isArray(material) ? material : [material]) part.dispose()
     }
-    if (head < 1) {
-      // Clavicle and the two sternomastoid ridges.
-      z += (1 - head) * Math.max(0, c) * (.044 * bell(h - .17 * Math.abs(x) + .71, .052)
-        + .026 * bell(Math.abs(x) - .296 - h * .4, .058))
-      h -= .115 * s * s * smooth((-y - .4) * 3)
-    }
-    const depth = z * Math.cos(pitch) + h * Math.sin(pitch) + study.lean * head
-    return [
-      x * Math.cos(yaw) + depth * Math.sin(yaw),
-      h * Math.cos(pitch) - z * Math.sin(pitch),
-      depth * Math.cos(yaw) - x * Math.sin(yaw),
-    ]
   }
 }

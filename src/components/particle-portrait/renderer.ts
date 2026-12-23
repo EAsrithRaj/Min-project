@@ -1,130 +1,150 @@
-import {
-  BufferAttribute, BufferGeometry, OrthographicCamera, Points, Scene,
-  ShaderMaterial, WebGLRenderer,
-} from 'three'
 import { profiles } from '../../data'
 import type { ProfileId } from '../../data/profile'
-import { type Cloud, viewHeight } from './cloud'
+import type { Cloud } from './cloud'
+import type { Surface } from './surface'
+import { assemblySeconds, portraitCenter, portraitHeight, sweepSeconds } from './particles'
+import { paintCloud, paintMarble } from './poster'
+import { createStudio } from './studio'
 
 export interface Lighting {
   highlight: ProfileId | null
   selected: ProfileId | null
   active: boolean
+  entered: boolean
+  still: boolean
 }
 
-const vertexShader = /* glsl */`
-  attribute vec3 particle;
-  uniform float clock;
-  uniform float pixelUnit;
-  uniform float exposure;
-  varying float light;
-  void main() {
-    float seed = particle.z;
-    float phase = seed + position.x * 4.0 + position.y * 3.0;
-    float breath = sin(clock * .67 + phase);
-    vec3 p = position;
-    p.x += .006 * sin(clock * .47 + phase);
-    p.y += .009 * breath;
-    p.z += .01 * cos(clock * .54 + seed);
-    // A narrower overhead cone lifts the top surfaces first on approach.
-    float cone = 1.0 - smoothstep(.15, .82, length(p.xz) / (1.75 - .63 * p.y));
-    float beam = exposure + max(0., exposure - 1.0) * (cone - .63);
-    light = particle.x * beam * (1.0 + breath * .12);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = max(1.2, particle.y * pixelUnit + .5);
+export function makeRenderer(root: HTMLDivElement) {
+  const canvas = root.querySelector<HTMLCanvasElement>('.sculptures')!
+  const posters = root.querySelectorAll<HTMLCanvasElement>('.poster')
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
+  let studio = context ? createStudio(canvas, context) : null
+  let state: Lighting
+  let models: Partial<Record<ProfileId, Surface | null>>
+  let cloud: Cloud | undefined
+  let frame = 0, last = 0, elapsed = 0
+  let pitch = 0, yaw = 0, lightX = -.24, lightY = .62
+  let x = 0, y = 0, pointerUntil = 0
+
+  function point(event: PointerEvent) {
+    if (!state?.active || !state.entered || !cloud || !studio || state.still) return
+    const rect = canvas.getBoundingClientRect()
+    x = (event.clientX - rect.left - rect.width / 2) / rect.height * portraitHeight
+    y = (rect.top + rect.height / 2 - event.clientY) / rect.height * portraitHeight
+    pointerUntil = event.pointerType === 'touch' ? performance.now() + 1500 : Infinity
   }
-`
 
-const fragmentShader = /* glsl */`
-  varying float light;
-  void main() {
-    float r = length(gl_PointCoord * 2.0 - 1.0);
-    float coverage = 1.0 - smoothstep(.47, 1.0, r);
-    gl_FragColor = vec4(mix(vec3(.84,.73,.59), vec3(1.,.973,.91), min(light,1.)), min(1., light) * coverage);
-  }
-`
+  function release() { pointerUntil = 0 }
 
-function makeBust(cloud: Cloud) {
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(cloud.positions, 3))
-  geometry.setAttribute('particle', new BufferAttribute(cloud.attributes, 3))
-  const material = new ShaderMaterial({
-    vertexShader, fragmentShader, transparent: true, depthWrite: false,
-    uniforms: { clock: { value: 0 }, pixelUnit: { value: 1 }, exposure: { value: 1 } },
-  })
-  return new Points(geometry, material)
-}
-
-// One orthographic camera and a single GPU context for both sculptures.
-export function makeRenderer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, clouds: Cloud[]) {
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true })
-  const scene = new Scene()
-  const camera = new OrthographicCamera(-1, 1, viewHeight / 2, -viewHeight / 2, .1, 12)
-  camera.position.z = 5
-  const busts = clouds.map(makeBust)
-  scene.add(...busts)
-  let lighting: Lighting = { active: false, selected: null, highlight: null }
-  let frame = 0, last = 0
-  function resize() {
-    const { clientWidth: w, clientHeight: h } = canvas
-    if (!h || !w) return
-    const halfWidth = viewHeight / 2 * w / h
-    camera.left = -halfWidth
-    camera.right = halfWidth
-    camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
-    renderer.setSize(w, h, false)
-    busts.forEach((bust, i) => {
-      bust.position.x = (i === 0 ? -.5 : .5) * halfWidth
-      bust.material.uniforms.pixelUnit.value = canvas.height / viewHeight
-    })
-  }
-  const observer = new ResizeObserver(resize)
-  observer.observe(canvas)
-  resize()
-
-  function draw(now: number) {
-    frame = requestAnimationFrame(draw)
-    const dt = now - last
-    if (dt < 1000 / 30 - .5) return
+  function tick(now: number) {
+    if (!studio || !cloud) return
+    const dt = last ? Math.min(.25, (now - last) / 1000) : 0
+    if (last && dt < 1 / 60 - .001) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
+    const { still } = state
     last = now
-    const t = now / 1000
-    const ease = 1 - Math.exp(-Math.min(dt, 64) / 180)
-    const focus = lighting.selected ?? lighting.highlight
-    busts.forEach((bust, i) => {
-      const lit = profiles[i].id === focus
-      const uniforms = bust.material.uniforms
-      const exposure = uniforms.exposure
-      const target = lit ? 1.44 : !focus ? 1 : lighting.selected ? 0 : .46
-      if (!canvas.dataset.ready) exposure.value = target
-      else exposure.value += (target - exposure.value) * (target === 0 ? ease * 1.7 : ease)
-      bust.visible = exposure.value > .015
-      uniforms.clock.value = t
-      const turn = Math.sin(.32 * t + i * 2) * .032 + (lit ? (i ? .041 : -.041) : 0)
-      bust.rotation.y += (turn - bust.rotation.y) * ease
-      bust.scale.setScalar(bust.scale.x + ((lit ? 1.033 : 1) - bust.scale.x) * ease)
-    })
-    renderer.render(scene, camera)
-    if (!canvas.dataset.ready) canvas.dataset.ready = 'true'
+    elapsed = still ? assemblySeconds + sweepSeconds : elapsed + dt
+    const follow = now < pointerUntil
+    const ease = 1 - Math.exp(-dt * 3.4)
+    const targetX = follow ? Math.tanh(x * 1.6) : .24 * Math.sin(elapsed * .41)
+    const targetY = follow ? Math.tanh((y - .21) * 1.8) : .19 * Math.sin(elapsed * .37)
+    yaw += (.32 * targetX - yaw) * ease
+    pitch += (-.13 * targetY - pitch) * ease
+    lightX += ((follow ? Math.tanh(x) : -.18 + targetX) - lightX) * (1 - Math.exp(-dt * 6))
+    lightY += ((follow ? portraitCenter + Math.tanh(y) : .56 + targetY) - lightY) * (1 - Math.exp(-dt * 6))
+    const assembly = Math.min(1, elapsed / assemblySeconds)
+    const sweep = Math.max(0, (elapsed - assemblySeconds) / sweepSeconds)
+    const phase = assembly < 1 ? 'assembling' : sweep < 1 ? 'sweep' : 'settled'
+    if (root.dataset.render !== phase) root.dataset.render = phase
+    studio.begin(true)
+    studio.portrait(elapsed, assembly, sweep < 1 ? 1.5 - 2.8 * sweep : 3, still,
+      still ? 0 : yaw, still ? 0 : pitch, still ? -.24 : lightX, still ? .62 : lightY)
+    canvas.dataset.ready = 'true'
+    if (!still) frame = requestAnimationFrame(tick)
   }
+
+  function render() {
+    cancelAnimationFrame(frame)
+    last = 0
+    if (!state?.active || document.hidden) return
+    const { selected, highlight, entered } = state
+    const portrait = selected && entered
+    if (portrait && cloud && studio) {
+      tick(performance.now())
+      return
+    }
+    // The gallery and guide are rendered only when something changes.
+    studio?.begin(!!portrait)
+    root.dataset.render = !portrait ? 'marble' : cloud ? 'settled' : 'loading'
+    let loaded = false, pending = false
+    profiles.forEach(({ id }, i) => {
+      const surface = models[id]
+      if (selected && id !== selected) return
+      if (!surface) {
+        if (surface === undefined) pending = true
+        else if (portrait) root.dataset.render = 'unavailable'
+        return
+      }
+      loaded = true
+      if (portrait) {
+        if (cloud) paintCloud(posters[i], cloud)
+        else posters[i].width = 0
+      } else if (studio) studio.marble(id, surface, i, highlight)
+      else paintMarble(posters[i], surface, i === 0 ? 1 : -1)
+    })
+    if (studio && loaded) canvas.dataset.ready = pending ? 'partial' : 'true'
+  }
+
+  function contextLost(event: Event) {
+    event.preventDefault()
+    studio?.dispose()
+    studio = null
+    delete canvas.dataset.ready
+    render()
+  }
+  function restore() {
+    if (!context) return
+    studio = createStudio(canvas, context)
+    studio.setCloud(cloud)
+    render()
+  }
+
+  const resize = new ResizeObserver(render)
+  resize.observe(canvas)
+  window.addEventListener('pointermove', point, { passive: true })
+  window.addEventListener('pointerdown', point, { passive: true })
+  document.documentElement.addEventListener('pointerleave', release)
+  document.addEventListener('visibilitychange', render)
+  canvas.addEventListener('webglcontextlost', contextLost)
+  canvas.addEventListener('webglcontextrestored', restore)
 
   return {
-    update(next: Lighting) {
-      lighting = next
-      if (next.active && !frame) frame = requestAnimationFrame(draw)
-      if (!next.active && frame) {
-        cancelAnimationFrame(frame)
-        frame = 0
+    update(next: Lighting, surfaces: typeof models, points?: Cloud) {
+      state = next
+      models = surfaces
+      if (points !== cloud) {
+        cloud = points
+        studio?.setCloud(cloud)
+        elapsed = yaw = pitch = pointerUntil = 0
+        lightX = -.24
+        lightY = .62
       }
+      if (cloud && state.entered) root.dataset.points = String(cloud.positions.length / 3)
+      else delete root.dataset.points
+      render()
     },
     dispose() {
       cancelAnimationFrame(frame)
-      observer.disconnect()
-      for (const bust of busts) {
-        bust.geometry.dispose()
-        bust.material.dispose()
-      }
-      renderer.dispose()
+      resize.disconnect()
+      window.removeEventListener('pointermove', point)
+      window.removeEventListener('pointerdown', point)
+      document.documentElement.removeEventListener('pointerleave', release)
+      document.removeEventListener('visibilitychange', render)
+      canvas.removeEventListener('webglcontextlost', contextLost)
+      canvas.removeEventListener('webglcontextrestored', restore)
+      studio?.dispose()
       delete canvas.dataset.ready
     },
   }

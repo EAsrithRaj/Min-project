@@ -1,30 +1,14 @@
-# Private photograph input
+# Portrait sources
 
-No personal photos have been supplied. The entrance currently uses two anonymous particle studies. A developer can switch to a photograph independently of the other.
+The reference sheets were used locally to fit each sculpture. Keep original photographs and future likeness references private. Git ignores files in this directory and Vite denies browser access to it. The browser loads only the [two sculpture files](../../public/models/). The [asset register](../README.md) records the face basis, modeling work and license.
 
-The optional About image uses the separate `photograph` field in the [profile configuration](../../docs/content.md). It can use a conventional opaque photo. The `portrait` field below controls the particle treatment and needs a cutout with a transparent background.
+## Replacing a bust
 
-## Prepare a portrait
+1. Export a self-contained GLB with the face looking toward +Z, Y up and the full bust centered vertically between −1 and +1. Include normals and linear vertex colors for the stone and contact shading. Meshes may be separate or joined.
+2. The optional scalar vertex attribute `_DENSITY` weights potential samples. The current models assign zero to the foot and hidden surfaces, and give extra weight to facial features. A replacement without the attribute uses front-facing normals. The loader supports meshopt compression and quantized positions.
+3. Replace the corresponding file in `public/models/` or update `portrait` in [Asrith’s profile](../../src/data/asrith/index.ts) or [Sushanth’s profile](../../src/data/sushanth/index.ts). Keep the hand and side unchanged. Both the selector and the particle worker use this path.
+4. Check the selector, guide and profile on desktop and phone. Verify the still view with motion disabled. Run `npm run build` and `npx playwright test tests/portrait-source.spec.ts --project=desktop`.
 
-1. Obtain an approved, well-lit head-and-shoulders photograph of each person. A plain background makes masking easier. For an inward-facing pose, Sushanth looks right and Asrith looks left.
-2. Keep any originals in this directory or separate private storage. Git ignores files placed here, and Vite denies direct development requests to the directory. The production app imports only prepared files.
-3. Mask the background and keep some clear space around the hair and shoulders. Export the approved, metadata-free cutout as a local WebP or PNG with transparent pixels. Put only a version cleared for public display in `src/assets/portraits/approved/`. The browser can access that derivative.
-4. Update the portrait field in the appropriate profile record. Leave its existing hand and side unchanged.
+## Optional About photo
 
-For [Asrith](../../src/data/asrith/index.ts), add the image import and replace the current portrait field with the one shown below.
-
-```ts
-import image from '../../assets/portraits/approved/asrith.webp?no-inline'
-```
-
-```ts
-portrait: { kind: 'photograph', src: image, fallback: resting },
-```
-
-For [Sushanth](../../src/data/sushanth/index.ts), import `sushanth.webp?no-inline` and use `fallback: rising`. Keep the existing study imports for both records.
-
-## What the conversion does
-
-[The sampler](../../src/components/particle-portrait/photograph.ts) reads the alpha mask and brightness in the browser. It turns visible pixels into a shallow point relief. A single photograph supplies no true 3D surface measurements. The system does not generate hidden facial geometry. Unreadable images, opaque backgrounds, cross-origin URLs or too few usable samples return the corresponding procedural study. A missing file referenced by a static import must be restored or removed before building.
-
-Run `npm test` and `npm run screenshots` after switching. Inspect both spotlight states, both title compositions and the static fallback. Check that each developer approves the likeness and framing before publishing.
+Only publish a separate photo after approval. Remove embedded metadata and place the prepared image in [approved portraits](../../src/assets/portraits/approved/). The `photograph` field controls the About image independently of the 3D bust. See the [editing guide](../../docs/content.md).
