@@ -36,3 +36,39 @@ test('invalid contact, download and project destinations do not become links', (
   expect(localFile('https://example.org/cv.pdf')).toBeNull()
   expect(localFile('/assets/cv.pdf')).toBe('/assets/cv.pdf')
 })
+
+test('a standalone card publishes all ten fields only after attribution', async ({ page }) => {
+  const { createServer } = await import('vite')
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const dev = await createServer({
+    server: { middlewareMode: true, hmr: false }, cacheDir: '.cache/content-test', logLevel: 'silent',
+  })
+  try {
+    const { ProjectCard } = await dev.ssrLoadModule('/src/components/portfolio/ProjectCard.tsx')
+    // Render outside the application. These test values never belong to a profile.
+    const fields = {
+      title: 'TITLE', thumbnail: { src: '/preview.webp', alt: 'PREVIEW' },
+      description: 'DESCRIPTION', category: 'CATEGORY', year: 'YEAR', technologies: ['TECH_1', 'TECH_2'],
+      liveUrl: 'https://example.org/', githubUrl: 'https://github.com/example/fixture', caseStudyUrl: '/case-study',
+    }
+    const render = (contribution: string) => renderToStaticMarkup(createElement(ProjectCard, {
+      project: { ...fields, contribution }, number: 7, ornament: '/ornament.webp',
+    }))
+    await page.setContent(render('  '))
+    await expect(page.getByRole('article')).toHaveAccessibleName('Reserved project slot 07')
+    await expect(page.getByRole('link')).toHaveCount(0)
+    await expect(page.getByText('TITLE')).toHaveCount(0)
+    await expect(page.locator('img')).toHaveAttribute('src', '/ornament.webp')
+    await page.setContent(render('CONTRIBUTION'))
+    await expect(page.getByRole('heading')).toHaveText('TITLE')
+    await expect(page.getByRole('img', { name: 'PREVIEW' })).toHaveAttribute('src', '/preview.webp')
+    for (const text of ['DESCRIPTION', 'CATEGORY', 'YEAR', 'TECH_1', 'TECH_2', 'CONTRIBUTION']) {
+      await expect(page.getByRole('article')).toContainText(text)
+    }
+    const links = await page.getByRole('link').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))
+    expect(links).toEqual([fields.liveUrl, fields.githubUrl, fields.caseStudyUrl])
+  } finally {
+    await dev.close()
+  }
+})
