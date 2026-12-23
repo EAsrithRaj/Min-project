@@ -28,7 +28,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testMatch: ['**/entrance.spec.ts', '**/wheel.spec.ts', '**/portrait-source.spec.ts'],
+      testMatch: ['**/entrance.spec.ts', '**/wheel.spec.ts', '**/portrait-source.spec.ts', '**/content.spec.ts'],
       use: { browserName: 'chromium', channel: 'chromium', viewport: { width: 1440, height: 900 } },
     },
     {

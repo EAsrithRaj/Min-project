@@ -1,0 +1,28 @@
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 clamp(22px, 3vw, 52px);
+}
+.profile-links a, .project-actions a, .download-cv {
+  display: inline-flex;
+  gap: .52em;
+  align-items: center;
+  min-height: 44px;
+  font-size: clamp(14px, 1.13vw, 19px);
+  letter-spacing: -.02em;
+  color: var(--ivory);
+  text-decoration: none;
+}
+.profile-links svg, .project-actions svg, .download-cv svg {
+  color: #c5ad8b;
+  width: 1em;
+  height: 1em;
+  transition: translate .25s ease;
+}
+:is(.profile-links a, .project-actions a, .download-cv):is(:hover, :focus-visible) {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+:is(.profile-links a, .project-actions a):is(:hover, :focus-visible) svg { translate: 2px -2px }

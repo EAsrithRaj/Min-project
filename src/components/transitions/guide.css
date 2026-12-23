@@ -42,9 +42,19 @@
   margin: 2.6svh 0 0;
   letter-spacing: -.045em;
 }
+.inscription .profile-links {
+  justify-content: center;
+  margin-top: clamp(12px, 3.2svh, 44px);
+}
+.title-plate:not([inert]) .profile-links a { pointer-events: auto }
 @media (max-aspect-ratio: 1/1) {
   .passage { height: 92svh }
   .inscription, [data-selected="sushanth"] .inscription { width: 100%; top: 70%; left: 0 }
   .inscription h2 { font-size: min(24vw,16svh) }
   .inscription .caption { letter-spacing: .16em }
+  .inscription .profile-links { margin-top: 1.75svh }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .inscription .profile-links { margin-top: 1.5svh; gap: 0 14px }
+  .inscription .profile-links a { font-size: 12px }
 }
