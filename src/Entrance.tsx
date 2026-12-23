@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from './animations/useReducedMotion'
 import { useEntranceMotion } from './animations/useEntranceMotion'
 import { Navigation } from './components/layout/Navigation'
@@ -10,19 +10,43 @@ import { Developers } from './components/scenes/Developers'
 import { Guide } from './components/transitions/Guide'
 import { TitlePlate } from './components/transitions/TitlePlate'
 import { Portfolio } from './components/portfolio/Portfolio'
+import { profiles } from './data'
 import type { Profile } from './data/profile'
 
+const archiveTitle = document.title
+
+function linkedProfile() {
+  const id = new URLSearchParams(location.search).get('profile')
+  return profiles.find(person => person.id === id) ?? null
+}
+
 export function Entrance() {
-  const root = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLElement>(null)
   const distance = useRef<HTMLDivElement>(null)
   const passage = useRef<HTMLDivElement>(null)
   const focusAfterScroll = useRef<string | null>(null)
-  const [selected, setSelected] = useState<Profile | null>(null)
+  const [selected, setSelected] = useState<Profile | null>(linkedProfile)
   const [panel, setPanel] = useState<Panel | null>(null)
   const systemReduced = useReducedMotion()
   const [override, setOverride] = useState<boolean | null>(null)
   const reduced = override ?? systemReduced
   const clear = useCallback(() => setSelected(null), [])
+  // A shared profile URL opens at the name. The ordinary URL still starts
+  // with the fresco and both paths still support reverse scrolling.
+  useLayoutEffect(() => {
+    if (passage.current) {
+      window.scrollTo({ top: distance.current!.offsetHeight + passage.current.offsetHeight, behavior: 'instant' })
+    }
+  }, [])
+
+  useEffect(() => {
+    document.title = selected ? selected.name + ' — ' + selected.role + ' | The Dark Archive' : archiveTitle
+    const url = new URL(location.href)
+    if (selected) url.searchParams.set('profile', selected.id)
+    else url.searchParams.delete('profile')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+  }, [selected])
+
   const { phase, prepared, entered, onScreen } = useEntranceMotion(root, selected, reduced, clear)
   const choosing = phase === 'developers'
   const step = selected ? 3 : choosing ? 2 : 1

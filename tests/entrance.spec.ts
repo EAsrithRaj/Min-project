@@ -355,3 +355,23 @@ test('each portfolio shows only its own interest and three non-interactive reser
     await expect(portfolio).toHaveCount(0)
   }
 })
+
+test('direct profile URLs open the correct title and return to the shared entrance', async ({ live: page }) => {
+  for (const name of ['Asrith', 'Sushanth']) {
+    await page.goto('/?profile=' + name.toLowerCase())
+    await expect(page).toHaveTitle(name + ' — Engineer | The Dark Archive')
+    await expect(page.getByRole('heading', { name, exact: true })).toBeInViewport({ ratio: .99 })
+    await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
+    await page.getByRole('button', { name: 'Choose another' }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('button', { name: name + ' Engineer' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp('profile=' + name.toLowerCase() + '$'))
+    await page.getByRole('button', { name: 'Return to the opening' }).click()
+    await expect(page.locator('#archive-title')).toBeInViewport()
+    await expect(page).toHaveTitle('The Dark Archive — Sushanth & Asrith')
+  }
+  await page.goto('/?profile=unknown')
+  await expect(page.locator('#archive-title')).toBeInViewport()
+  await expect(page.locator('.portfolio')).toHaveCount(0)
+})
