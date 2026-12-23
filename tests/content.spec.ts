@@ -72,3 +72,42 @@ test('a standalone card publishes all ten fields only after attribution', async 
     await dev.close()
   }
 })
+
+test('optional sections hide cleanly and can each be filled without editing the UI', async ({ page }) => {
+  const { createServer } = await import('vite')
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const dev = await createServer({
+    server: { middlewareMode: true, hmr: false }, cacheDir: '.cache/content-test', logLevel: 'silent',
+  })
+  try {
+    const { Portfolio } = await dev.ssrLoadModule('/src/components/portfolio/Portfolio.tsx')
+    const blank = {
+      ...profiles[0], name: 'TEST', introduction: ' ', about: ' ', projects: [], interests: [],
+      skills: [{ category: 'CATEGORY', items: ['  '] }], experience: [{ title: ' ' }],
+      education: [], cv: '//example.org/file.pdf',
+    }
+    const render = (person: typeof profiles[number]) => renderToStaticMarkup(createElement(Portfolio, {
+      person, active: true, onTop() {}, onChange() {},
+    }))
+    await page.setContent(render(blank))
+    await expect(page.locator('.portfolio section')).toHaveCount(0)
+    await expect(page.locator('a[download], .portfolio img')).toHaveCount(0)
+    await page.setContent(render({
+      ...blank, introduction: 'INTRO', about: 'ABOUT', photograph: { src: '/photo.webp', alt: 'PHOTO' },
+      skills: [{ category: 'CATEGORY', items: ['SKILL'] }],
+      experience: [{ title: 'ROLE', organization: 'ORG', period: 'PERIOD', description: 'DETAIL' }],
+      education: [{ title: 'COURSE' }], cv: '/file.pdf',
+    }))
+    await expect(page.getByRole('region', { name: 'Introduction' })).toHaveText('INTRO')
+    await expect(page.locator('#about')).toContainText('ABOUT')
+    await expect(page.getByRole('img', { name: 'PHOTO' })).toHaveAttribute('src', '/photo.webp')
+    await expect(page.locator('#skills')).toContainText('SKILL')
+    await expect(page.locator('#experience')).toContainText('DETAIL')
+    await expect(page.locator('#education')).toContainText('COURSE')
+    await expect(page.getByRole('link', { name: 'Download CV' })).toHaveAttribute('href', '/file.pdf')
+    await expect(page.locator('a[download]')).toHaveCount(1)
+  } finally {
+    await dev.close()
+  }
+})
