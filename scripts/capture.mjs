@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
+import sharp from 'sharp'
 import { preview } from 'vite'
 
 const output = 'docs/screenshots'
@@ -32,7 +33,22 @@ async function capture(width, height, prefix, fallback = false) {
       .filter(a => a.effect.getTiming().iterations !== Infinity)
       .map(a => a.finished.catch(() => {}))))
     const path = `${output}/${prefix}-${label}.jpg`
-    await page.screenshot({ path, scale: 'css', type: 'jpeg', quality: 97 })
+    const data = await page.screenshot({ path, scale: 'css', type: 'jpeg', quality: 97 })
+    const { channels } = await sharp(data).stats()
+    assert(channels[0].stdev > 5, 'Empty capture at ' + path)
+    // A successfully decoded image can still fail to paint. Inspect the
+    // middle of every fully visible reserved ornament in the resulting frame.
+    if (label.endsWith('-projects') || label.endsWith('-portfolio')) {
+      const boxes = await page.locator('[data-reserved] .ornament').evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect()).filter(box => box.top >= 0 && box.bottom <= innerHeight))
+      for (const box of boxes) {
+        const center = await sharp(data).extract({
+          left: Math.round(box.x + box.width / 4), top: Math.round(box.y + box.height / 4),
+          width: Math.floor(box.width / 2), height: Math.floor(box.height / 2),
+        }).png().toBuffer()
+        assert((await sharp(center).stats()).channels[0].max > 120, 'Unpainted ornament at ' + path)
+      }
+    }
     console.log(path)
   }
   async function scroll(position) {
@@ -42,6 +58,35 @@ async function capture(width, height, prefix, fallback = false) {
       scrollTo(0, p < 1 ? p * entrance : entrance + (p - 1) * passage)
     }, position)
     await page.waitForTimeout(180)
+  }
+  async function section(selector, label) {
+    await page.locator(selector).evaluate(element => element.scrollIntoView({ behavior: 'instant' }))
+    await page.waitForTimeout(180)
+    await shot(label)
+  }
+  async function decodeImages() {
+    // Include lazy images below the fold before recording full-length views.
+    await page.locator('.portfolio img').evaluateAll(images => Promise.all(images.map(image => {
+      image.loading = 'eager'
+      return image.decode()
+    })))
+  }
+  async function tallPortfolio(id) {
+    // A clipped, full-page capture can change the mobile scroll position
+    // mid-frame. Give the browser the full height before moving to the gallery.
+    const portfolio = page.locator('.portfolio')
+    for (let i = 0; i < 3; i++) {
+      const actual = await portfolio.evaluate(node => Math.ceil(node.getBoundingClientRect().height))
+      if (actual === page.viewportSize().height) break
+      await page.setViewportSize({ width, height: actual })
+      await page.waitForTimeout(180)
+    }
+    await page.mouse.move(2, 2)
+    await section('.portfolio', id + '-portfolio')
+    const bounds = await portfolio.boundingBox()
+    assert(Math.abs(bounds.y) <= 1 && Math.abs(bounds.height - page.viewportSize().height) <= 1)
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(200)
   }
 
   await shot('opening')
@@ -58,7 +103,14 @@ async function capture(width, height, prefix, fallback = false) {
   await scroll(1)
   await page.waitForSelector(fallback ? '.poster[width]' : '.sculptures[data-ready]')
   await shot(fallback ? 'fallback' : 'selection')
-  if (!fallback) {
+  if (fallback) {
+    await page.locator('[data-person="sushanth"]').click()
+    await scroll(2)
+    await page.waitForSelector('#chosen-name')
+    await shot('sushanth-title')
+    await decodeImages()
+    await section('#projects', 'sushanth-projects')
+  } else {
     if (!touch) {
       await page.locator('.profile').first().hover()
       await page.waitForTimeout(800)
@@ -80,6 +132,19 @@ async function capture(width, height, prefix, fallback = false) {
       await page.waitForSelector('#chosen-name')
       assert.equal((await page.locator('#chosen-name').innerText()).toLowerCase(), id)
       await shot(id + '-title')
+      if (id === 'asrith') {
+        await page.getByRole('button', { name: 'Index' }).click()
+        await page.getByRole('group', { name: 'This portfolio' }).waitFor()
+        await shot('portfolio-index')
+        await page.keyboard.press('Escape')
+      }
+      await decodeImages()
+      await page.mouse.move(2, 2)
+      await section('#projects', id + '-projects')
+      await section('#interests', id + '-interest')
+      if (touch) await tallPortfolio(id)
+      else await section('#contact', id + '-contact')
+      await scroll(2)
       await page.getByRole('button', { name: 'Choose another' }).click()
       await page.waitForSelector('.passage', { state: 'detached' })
     }

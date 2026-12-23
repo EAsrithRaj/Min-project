@@ -32,7 +32,7 @@ export function ProjectCard({ project, number, ornament }: ProjectCardProps) {
           <img className="project-image" loading="lazy" src={preview} alt={project.thumbnail?.alt ?? ''}
             onError={() => setFailed(preview)} />
         ) : (
-          <img className="ornament" loading="lazy" decoding="async" src={ornament} alt="" />
+          <img className="ornament" loading="lazy" width="960" height="960" src={ornament} alt="" />
         )}
         {!published && <>
           <span className="case-number caption" aria-hidden="true">Nº {label}</span>
