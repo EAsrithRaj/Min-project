@@ -2,6 +2,8 @@
 
 No personal photos have been supplied. The entrance currently uses two anonymous particle studies. A developer can switch to a photograph independently of the other.
 
+The optional About image uses the separate `photograph` field in the [profile configuration](../../docs/content.md). It can use a conventional opaque photo. The `portrait` field below controls the particle treatment and needs a cutout with a transparent background.
+
 ## Prepare a portrait
 
 1. Obtain an approved, well-lit head-and-shoulders photograph of each person. A plain background makes masking easier. For an inward-facing pose, Sushanth looks right and Asrith looks left.

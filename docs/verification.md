@@ -1,16 +1,29 @@
-# Entrance review
+# Portfolio review
 
-**22 December 2026 · 60 tests passed · 19 screenshots**
+**23 December 2026 · 89 automated tests passed · 35 Chromium screenshots**
 
-[Run the application and explore the code](../README.md) · [Artwork register](../assets/README.md) · [Photo preparation](../assets/photographs/README.md)
+[Run the site](../README.md) · [Edit profile and project data](content.md) · [Artwork register](../assets/README.md) · [Photo preparation](../assets/photographs/README.md)
 
-The entrance runs from the first view of the fresco through either developer’s name. No project gallery or personal sections have been built. The two illuminated forms are anonymous procedural sculptures.
+The shared entrance opens into two individual portfolios. Both retain the anonymous particle sculptures. Each exhibition contains three reserved cards. Neither profile displays a personal photograph, biography, professional history, unverified project or CV.
 
-![The two choices, with Sushanth on the left and Asrith on the right](screenshots/desktop-selection.jpg)
+## Individual portfolios
 
-## Visual review
+| Asrith | Sushanth |
+| --- | --- |
+| ![Asrith, Engineer, with the particle sculpture on the left](screenshots/desktop-asrith-title.jpg) | ![Sushanth, Engineer, with the particle sculpture on the right](screenshots/desktop-sushanth-title.jpg) |
+| ![Three warm-toned reserved exhibition cards](screenshots/desktop-asrith-projects.jpg) | ![Three charcoal reserved exhibition cards](screenshots/desktop-sushanth-projects.jpg) |
+| ![Formula 1 and a chequered flag](screenshots/desktop-asrith-interest.jpg) | ![Video games and an unbranded controller](screenshots/desktop-sushanth-interest.jpg) |
+| [Desktop contact](screenshots/desktop-asrith-contact.jpg) · [Full mobile portfolio](screenshots/mobile-asrith-portfolio.jpg) | [Desktop contact](screenshots/desktop-sushanth-contact.jpg) · [Full mobile portfolio](screenshots/mobile-sushanth-portfolio.jpg) |
 
-These Chromium screenshots come from the production build. Open an image for the full frame. The intermediate views capture native scroll positions. Individual particles vary slightly between captures.
+The two full mobile views use a 390 px wide browser tall enough to show the entire portfolio below the title. The standard phone frames below use a 390 × 844 viewport. Particle positions can vary slightly from frame to frame.
+
+| View | Desktop · 1440 × 900 | Laptop · 1280 × 800 | Phone · 390 × 844 |
+| --- | --- | --- | --- |
+| Profile Index | [Section links](screenshots/desktop-portfolio-index.jpg) | — | [Section links](screenshots/mobile-portfolio-index.jpg) |
+| Asrith | [Title](screenshots/desktop-asrith-title.jpg) | — | [Title](screenshots/mobile-asrith-title.jpg) · [Cards](screenshots/mobile-asrith-projects.jpg) · [Interest and contact](screenshots/mobile-asrith-interest.jpg) |
+| Sushanth | [Title](screenshots/desktop-sushanth-title.jpg) | [Static portrait](screenshots/laptop-sushanth-title.jpg) · [Cards](screenshots/laptop-sushanth-projects.jpg) | [Title](screenshots/mobile-sushanth-title.jpg) · [Cards](screenshots/mobile-sushanth-projects.jpg) · [Interest and contact](screenshots/mobile-sushanth-interest.jpg) |
+
+## Shared entrance
 
 | Scene | Desktop · 1440 × 900 | Laptop · 1280 × 800 | Phone · 390 × 844 |
 | --- | --- | --- | --- |
@@ -18,41 +31,37 @@ These Chromium screenshots come from the production build. Open an image for the
 | Recession | [Hands recede and sculptures emerge](screenshots/desktop-recession.jpg) | — | — |
 | Selection | [Both sculptures](screenshots/desktop-selection.jpg) | [Without WebGL](screenshots/laptop-fallback.jpg) | [Touch choices](screenshots/mobile-selection.jpg) |
 | Lighting and credits | [Sushanth in focus](screenshots/desktop-spotlight.jpg) | [Artwork information](screenshots/laptop-artwork.jpg) | — |
-| Asrith | [Adam reaches right](screenshots/desktop-asrith-guide.jpg) · [Travel left](screenshots/desktop-asrith-passage.jpg) · [Title](screenshots/desktop-asrith-title.jpg) | — | [Adam](screenshots/mobile-asrith-guide.jpg) · [Title](screenshots/mobile-asrith-title.jpg) |
-| Sushanth | [God reaches left](screenshots/desktop-sushanth-guide.jpg) · [Travel right](screenshots/desktop-sushanth-passage.jpg) · [Title](screenshots/desktop-sushanth-title.jpg) | — | [God](screenshots/mobile-sushanth-guide.jpg) · [Title](screenshots/mobile-sushanth-title.jpg) |
+| Asrith | [Adam reaches right](screenshots/desktop-asrith-guide.jpg) · [Travel left](screenshots/desktop-asrith-passage.jpg) | — | [Adam](screenshots/mobile-asrith-guide.jpg) |
+| Sushanth | [God reaches left](screenshots/desktop-sushanth-guide.jpg) · [Travel right](screenshots/desktop-sushanth-passage.jpg) | — | [God](screenshots/mobile-sushanth-guide.jpg) |
 
-### Directional compositions
+## Build and browser checks
 
-| Asrith | Sushanth |
-| --- | --- |
-| ![Adam’s hand entering from the left beside Asrith](screenshots/desktop-asrith-guide.jpg) | ![God’s hand entering from the right beside Sushanth](screenshots/desktop-sushanth-guide.jpg) |
-| ![Asrith’s name appears on the right](screenshots/desktop-asrith-title.jpg) | ![Sushanth’s name appears on the left](screenshots/desktop-sushanth-title.jpg) |
-
-The hand crops preserve their original orientations. On portrait screens the chosen bust moves to the center and the name appears below. The user can reverse either path with native scrolling or return using the controls.
-
-## Verification
-
-A clean `npm ci`, artwork regeneration, TypeScript check and Vite production build succeeded. The regenerated crops and clean production files matched the corresponding workspace builds byte for byte. The full source JPEG, private input folder, documentation and test fixtures are absent from `dist/`.
+A clean `npm ci`, local hand regeneration, TypeScript check and Vite production build succeeded. The regenerated hand crops and clean production files matched the workspace output byte for byte. The full source JPEG, raw input folders, documentation and test fixtures stay outside `dist/`.
 
 | Playwright project | Viewport | Passed |
 | --- | --- | ---: |
-| Chromium desktop | 1440 × 900 | 13 |
-| Chromium laptop | 1280 × 800 | 12 |
-| Chromium touch, 3× device scale | 390 × 844 | 12 |
-| WebKit touch, 2× device scale | 390 × 844 | 11 |
-| Firefox desktop | 1440 × 900 | 12 |
-| **Total** | | **60** |
+| Chromium desktop | 1440 × 900 | 22 |
+| Chromium laptop | 1280 × 800 | 17 |
+| Chromium touch, 3× device scale | 390 × 844 | 17 |
+| WebKit touch, 2× device scale | 390 × 844 | 16 |
+| Firefox desktop | 1440 × 900 | 17 |
+| **Total** | | **89** |
 
-- The [entrance checks](../tests/entrance.spec.ts) covered local loading, scroll recession, reveal, both profile positions, hover and keyboard lighting, both guide hands, direction of travel, title placement, focus recovery, replay, dialog dismissal and the index. No application console errors, uncaught page errors, HTTP errors or external resource requests were recorded in these runs.
-- The [wheel tests](../tests/wheel.spec.ts) verified rapid reverse scrolling. The [touch test](../tests/swipe.spec.ts) used Chromium touch events for vertical swipes and taps through both paths. Additional viewport changes included 844 × 390, 390 × 844 and 768 × 1024.
-- Reduced motion retained visible content while the still sculpture changed position. Disabling WebGL before loading preserved both paths. Losing the context after rendering restored the static sculptures and left navigation usable.
-- Automated axe checks found no WCAG 2.0 or 2.1 A/AA violations in the opening, artwork dialog, index, selector or Asrith title across the five configurations. This covers 25 scans. A manual screen reader review remains advisable.
-- The [portrait adapter check](../tests/portrait-source.spec.ts) used the existing masked hand crop as a nonpersonal input. It produced finite points with depth at both densities. Opaque and undecodable inputs returned the original study. The check also confirmed that the development server denied a direct request to the private photo folder.
-- The two studies generated approximately 34,000 particles each at desktop density and 13,500–13,900 at compact density. The Canvas 2D projections use the same geometry. Only the active WebGL renderer animates the points.
+- [Entrance and portfolio tests](../tests/entrance.spec.ts) checked reveal, reverse scrolling, independent spotlights, both directional guides, both title placements, keyboard focus, switching profiles, direct links, document titles, the Index, contact links and the reserved cards. The browser checks recorded no application console errors, uncaught page errors, HTTP errors or unexpected remote resource requests.
+- [Wheel](../tests/wheel.spec.ts) and [touch](../tests/swipe.spec.ts) checks exercised native scrolling, rapid reversal, swipes and taps. Orientation checks included 844 × 390, 390 × 844 and 768 × 1024. The selected title and the end of a portfolio remained reachable across changes.
+- Reduced motion kept the still projections and navigation available. Both paths also worked with WebGL disabled and after graphics context loss. The [portrait adapter test](../tests/portrait-source.spec.ts) used a masked fresco crop as a nonpersonal input. Opaque and undecodable inputs returned the fallback study. Direct development requests to both private asset folders returned HTTP 403.
+- Automated axe checks covered the opening, artwork dialog, shared Index, selector, Asrith’s title, portfolio Index and both profiles’ exhibitions, interests and contact sections. Five browser configurations and twelve states produced 60 scans with no reported WCAG 2.0 or 2.1 A/AA violations.
+- [Content tests](../tests/content.spec.ts) checked the approved fields, link rejection, empty states and a standalone card with all ten fields. A separate temporary copy used neutral test labels, local decorative images and a test PDF. The profile Index showed eight available sections. One populated card and two reserved slots worked in development and production at 1440, 390 and 320 px widths. Both modes downloaded a byte-identical PDF with the expected filename. These inputs are absent from the real profiles.
+- The [capture script](../scripts/capture.mjs) checks for blank screenshots and inspects the center of each fully visible reserved ornament. This caught a Chromium painting issue that a successful image decode alone missed.
 
-## Remaining limitations and next milestone
+## Public destinations
 
-- Phone testing used browser emulation. Check scrolling, the address bar and rendering cost on physical iOS and Android devices before publication.
-- The original fresco detail limits sharpness at large sizes. Its JPEG has no transparency. The two generated WebPs contain verified alpha masks.
-- Real likenesses have not been evaluated. Each developer needs an approved head-and-shoulders portrait and a transparent cutout for the point treatment. Keep full-resolution originals for later personal sections. Photo sampling uses brightness for shallow depth.
-- The recommended next milestone is the two personal introductions, based on approved photographs, professional descriptions, brief biographies and links. Genuine project images and case-study material can follow with the exhibition.
+A separate touch check on the local preview activated all three links on the title and in the footer of each portfolio in both Chromium and WebKit. All 24 taps reached the intended destination attributes. The check intercepted the links before an external page or mail client opened.
+
+The supplied [Asrith GitHub profile](https://github.com/EAsrithRaj) and [Sushanth GitHub profile](https://github.com/sushanth376) loaded publicly. The [Asrith LinkedIn URL](https://www.linkedin.com/in/asrith-raj-897558424) and [Sushanth LinkedIn URL](https://www.linkedin.com/in/sushanth-baikani-9a6aa13bb/) passed the domain and profile-path checks. LinkedIn blocked the public page checks with HTTP 999, so the live pages could not be independently confirmed. Both links retain the supplied spelling and trailing slash choice. The two email links were checked against their exact `mailto:` destinations. No email was sent.
+
+## Remaining checks and content
+
+- Browser emulation covered phone layouts. A physical iOS and Android review and a manual screen reader pass would complement the automated checks before publication.
+- The original JPEG limits hand detail at large sizes. Only the derived hand crops have verified alpha masks. No personal likeness has been evaluated.
+- The next content milestone is a confirmed project and individual contribution for each developer, with approved previews and links. Add introductions, About copy, portraits, grouped technical skills, education, experience and public CVs as the developers supply them.

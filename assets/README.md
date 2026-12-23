@@ -12,11 +12,30 @@
 
 ## People and projects
 
-The only supplied identity information is the two first names and the shared role of developer. The procedural sculptures are anonymous studies. No resemblance to the developers is intended. No photographs, project artwork or other personal data have been supplied. Keep unprocessed originals in the non-public directories below.
+Asrith and Sushanth supplied names, the professional title Engineer, contact links and one personal interest each. No approved personal photographs, CVs or project images are available. Both particle busts are anonymous studies. See [the editing guide](../docs/content.md) for the profile and project records.
 
-- `assets/photographs/` for future private photo input, excluded from version control.
-- `assets/project-imagery/` for project files in later milestones.
-- `src/assets/portraits/temporary/` for the replaceable sculpture definitions.
+| Location | Purpose |
+| --- | --- |
+| [Photograph inputs](photographs/) and [project inputs](project-imagery/) | Private originals. Git ignores inputs and Vite denies direct requests to those folders. |
+| [Temporary portrait studies](../src/assets/portraits/temporary/) | Two replaceable procedural sculpture definitions |
+| [Approved portrait files](../src/assets/portraits/approved/) | Prepared About photos and transparent particle cutouts |
+| [Project previews](../src/assets/projects/) and [CVs](../src/assets/cvs/) | Final public images and PDF downloads |
+| [Portfolio artwork](../src/assets/portfolio/) | Decorative local WebP renders for the reserved slots and the two interests |
+
+## Portfolio artwork
+
+The [Blender script](../scripts/art/render.py) creates three abstract forms from geometry, a chequered flag for Formula 1 and an unbranded controller for Video games. These are original illustrations. The reserved frames contain no project screenshots. The flag and controller represent only the supplied interests.
+
+The three original ornaments measure 960 × 960 and the two interest illustrations measure 1440 × 1440. The application uses the committed WebPs. Blender is optional. To reproduce the renders from the repository root with Blender 5.3 and its executable on your path, run the following commands.
+
+```sh
+STUDY_SIZE=960 STUDY_SAMPLES=18 blender --background --factory-startup --python-exit-code 1 --python scripts/art/render.py -- orbit column shell
+STUDY_SIZE=1440 STUDY_SAMPLES=15 blender --background --factory-startup --python-exit-code 1 --python scripts/art/render.py -- flag
+STUDY_SIZE=1440 STUDY_SAMPLES=19 blender --background --factory-startup --python-exit-code 1 --python scripts/art/render.py -- controller
+node scripts/art/pack.mjs
+```
+
+Intermediate PNGs stay in `.cache/profiles/renders/`. The [packing script](../scripts/art/pack.mjs) checks for an alpha channel before compressing the public WebPs.
 
 ## Typography
 
