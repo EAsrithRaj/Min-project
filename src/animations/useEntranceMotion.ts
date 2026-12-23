@@ -19,6 +19,7 @@ export function useEntranceMotion(
   const [phase, setPhase] = useState<Phase>('opening')
   const [prepared, setPrepared] = useState(false)
   const [entered, setEntered] = useState(false)
+  const [onScreen, setOnScreen] = useState(true)
 
   useLayoutEffect(() => {
     const container = root.current!
@@ -27,7 +28,7 @@ export function useEntranceMotion(
     const stage = container.querySelector<HTMLElement>('.stage')!
     let near = approach.offsetHeight, far = passage?.offsetHeight ?? 0
     let width = stage.clientWidth
-    let position = 0
+    let position = 0, readingProgress = 0
     let entry: gsap.core.Timeline, path: gsap.core.Timeline | undefined
 
     function build() {
@@ -44,7 +45,11 @@ export function useEntranceMotion(
       if (near !== approach.offsetHeight || width !== stage.clientWidth) return
       const previous = position
       const y = Math.max(0, window.scrollY)
-      position = y <= near || !far ? Math.min(y / near, 1) : 1 + (y - near) / far
+      // Cache the position before rotation. Mobile browsers can change scrollY
+      // by a few pixels or clamp it entirely before ResizeObserver runs.
+      const extra = document.documentElement.scrollHeight - innerHeight - near - far
+      readingProgress = far && extra > 0 ? gsap.utils.clamp(0, 1, (y - near - far) / extra) : 0
+      position = y <= near || !far ? Math.min(y / near, 1) : Math.min(2, 1 + (y - near) / far)
       entry.progress(Math.min(position, 1))
       path?.progress(Math.max(0, position - 1))
       if (position > .02) setPrepared(true)
@@ -52,15 +57,29 @@ export function useEntranceMotion(
       setEntered(position > 1.82)
       if (selected && previous >= .97 && position < .97) leave()
     }
-    const trigger = ScrollTrigger.create({ start: 0, end: () => near + far, onUpdate: sync, onRefresh: sync })
+    // A full ScrollTrigger refresh briefly scrolls to zero for measurement.
+    // Read the restored position before deciding that a visitor has left.
+    let disposed = false, queued = false
+    function scheduleSync() {
+      if (queued) return
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (!disposed) sync()
+      })
+    }
+    const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: scheduleSync, onRefresh: scheduleSync })
     sync()
 
+    const visibility = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
+    visibility.observe(stage)
     const resize = new ResizeObserver(() => {
       if (approach.offsetHeight === near && stage.clientWidth === width) return
       near = approach.offsetHeight
       far = passage?.offsetHeight ?? 0
       width = stage.clientWidth
-      const top = position < 1 ? near * position : near + (position - 1) * far
+      const extra = Math.max(0, document.documentElement.scrollHeight - innerHeight - near - far)
+      const top = position < 1 ? near * position : near + (position - 1) * far + extra * readingProgress
       scene.revert()
       scene = build()
       window.scrollTo({ top, behavior: 'instant' })
@@ -70,10 +89,12 @@ export function useEntranceMotion(
     resize.observe(stage)
     resize.observe(approach)
     return () => {
+      disposed = true
       resize.disconnect()
+      visibility.disconnect()
       trigger.kill()
       scene.revert()
     }
   }, [root, selected, reduced, leave])
-  return { phase, prepared, entered }
+  return { phase, prepared, entered, onScreen }
 }

@@ -11,7 +11,7 @@ test('a native wheel can advance and reverse without a scroll lock', async ({ pa
   await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
   await page.locator('[data-person=sushanth]').click()
   await page.mouse.wheel(0, h * 1.5)
-  await expect(page.getByRole('heading', { name: 'Sushanth' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
   await page.mouse.wheel(0, -h * 3)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   await expect(page.locator('.passage')).toHaveCount(0)

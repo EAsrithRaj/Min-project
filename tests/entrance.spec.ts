@@ -32,7 +32,7 @@ async function scroll(page: Page, position: number) {
 
 async function checkBounds(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
-  const boxes = await page.locator('button:visible:not([inert] button), h1:visible, #chosen-name:visible')
+  const boxes = await page.locator('.stage').locator('button:visible:not([inert] button), h1:visible, #chosen-name:visible')
     .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(({left,right,top,bottom}) => ({left,right,top,bottom})))
   for (const box of boxes) {
     expect(box.left).toBeGreaterThanOrEqual(-1)
@@ -149,13 +149,13 @@ test('motion preference disables GPU animation and partial scroll transforms', a
     expect(opacities[0] + opacities[1]).toBeGreaterThan(.4)
   }
   await page.locator('.advance').click()
-  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Motion off' }).click()
   await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Motion on' }).click()
   await expect(page.locator('.poster').last()).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
 })
 
 test('fallback keeps both profiles and both paths without WebGL', async ({ live: page }) => {
@@ -179,8 +179,8 @@ test('fallback keeps both profiles and both paths without WebGL', async ({ live:
   for (const name of ['Sushanth', 'Asrith']) {
     await page.getByRole('button', { name: new RegExp(name) }).click()
     await scroll(page, 2)
-    await expect(page.getByRole('heading', { name })).toBeVisible()
-    await page.locator('.advance').click()
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Choose another' }).click()
   }
 })
 
@@ -211,7 +211,7 @@ test('keyboard progression, focused spotlights, exit and replay', async ({ live:
   await page.keyboard.press('Enter')
   await expect(page.locator('.guide .hand--god')).toBeVisible()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Sushanth' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(left).toBeFocused()
 })
@@ -227,7 +227,7 @@ test('artwork attribution, dismiss, index and reverse scroll', async ({ live: pa
   await page.getByRole('dialog').getByRole('button', { name: 'Asrith' }).click()
   await expect(page.locator('.guide .hand--adam')).toBeVisible()
   await scroll(page, 2)
-  await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Index' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sushanth' }).click()
   await expect(page.locator('.guide .hand--god')).toBeVisible()
@@ -258,11 +258,13 @@ test('preserves the active selection and recenters after rotation', async ({ liv
   await scroll(page, 1)
   await page.locator('[data-person=asrith]').click()
   await scroll(page, 2)
+  await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeInViewport()
   for (const [width, height] of [[844, 390], [390, 844], [768, 1024]]) {
     await page.setViewportSize({ width, height })
+    // The title ends the sticky entrance. The portfolio continues below.
     await expect.poll(() => page.evaluate(() =>
-      Math.abs(document.documentElement.scrollHeight - window.innerHeight - window.scrollY))).toBeLessThanOrEqual(1)
-    await expect(page.getByRole('heading', { name: 'Asrith' })).toBeVisible()
+      Math.abs(document.querySelector('.entrance-track')!.getBoundingClientRect().bottom - innerHeight))).toBeLessThanOrEqual(1)
+    await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
     const portrait = page.locator('.artwork')
     const expected = width * (width < height ? .5 : .256)
     await expect.poll(async () => {
@@ -273,6 +275,39 @@ test('preserves the active selection and recenters after rotation', async ({ liv
   }
   await page.getByRole('button', { name: 'Choose another' }).click()
   await expect(page.getByRole('button', { name: /Asrith/ })).toBeFocused()
+})
+
+test('portfolio contact follows each selection and returns to the right title and profile', async ({ live: page }) => {
+  await open(page)
+  await scroll(page, 1)
+  for (const [name, email, handle, linkedin] of [
+    ['Sushanth', 'sushanthbaikani@gmail.com', 'sushanth376', 'sushanth-baikani-9a6aa13bb/'],
+    ['Asrith', 'asrithraj@gmail.com', 'EAsrithRaj', 'asrith-raj-897558424'],
+  ]) {
+    await page.getByRole('button', { name: name + ' Engineer' }).click()
+    await page.getByRole('button', { name: 'Scroll to enter' }).click()
+    const hero = page.locator('.inscription')
+    const portfolio = page.getByRole('region', { name: name + ' portfolio', exact: true })
+    await expect(hero.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:' + email)
+    for (const section of [hero, portfolio.locator('footer')]) {
+      await expect(section.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/' + handle)
+      await expect(section.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/' + linkedin)
+    }
+    await page.getByRole('button', { name: 'Explore portfolio' }).click()
+    await expect(portfolio).toBeFocused()
+    await expect(portfolio).toBeInViewport()
+    const mail = portfolio.getByRole('link', { name: email })
+    await expect(mail).toHaveAttribute('href', 'mailto:' + email)
+    await mail.scrollIntoViewIfNeeded()
+    await expect(mail).toBeInViewport({ ratio: .99 })
+    await expect(portfolio.getByText(/Download CV/i)).toHaveCount(0)
+    await portfolio.getByRole('button', { name: 'Back to top' }).click()
+    await expect(hero).toBeInViewport({ ratio: .99 })
+    await expect(page.locator('.advance')).toBeFocused()
+    await portfolio.getByRole('button', { name: 'Switch profile' }).click()
+    await expect(portfolio).toHaveCount(0)
+    await expect(page.getByRole('button', { name: name + ' Engineer' })).toBeFocused()
+  }
 })
 
 test('static portraits survive a lost graphics context', async ({ live: page }) => {
@@ -290,5 +325,5 @@ test('static portraits survive a lost graphics context', async ({ live: page }) 
   await expect(page.locator('.poster').first()).toBeVisible()
   await page.locator('[data-person=sushanth]').click()
   await scroll(page, 2)
-  await expect(page.getByRole('heading', { name: 'Sushanth' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
 })

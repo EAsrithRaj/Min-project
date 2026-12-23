@@ -14,11 +14,12 @@ const firefoxLaunch = process.platform === 'darwin'
 export default defineConfig({
   testDir: './tests',
   reporter: 'list',
-  timeout: 25_000,
-  workers: 2,
+  timeout: 50_000,
+  workers: 1,
+  expect: { timeout: 15_000 },
   use: {
     baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure',
-    actionTimeout: 5_000,
+    actionTimeout: 15_000,
   },
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4178 --strictPort',

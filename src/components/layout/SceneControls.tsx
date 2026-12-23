@@ -9,7 +9,8 @@ interface Props {
 }
 
 export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: Props) {
-  const label = step === 1 ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Choose another' : 'Scroll to enter'
+  const label = step === 1 ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Explore portfolio' : 'Scroll to enter'
+  const returnLabel = entered ? 'Choose another' : 'Back to developers'
   return (
     <>
       <div role="img" className="step" aria-label={`Scene ${step} of 3`}>
@@ -17,15 +18,15 @@ export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: 
         <span className="track"><span style={{ transform: `scaleX(${step / 3})` }} /></span>
         <span>03</span>
       </div>
-      <button className="advance caption" data-back={step === 2 || entered || undefined} onClick={onAction}>
+      <button className="advance caption" data-back={step === 2 || undefined} onClick={onAction}>
         {label}
         <svg width="16" height="27" viewBox="0 0 16 27" fill="none" aria-hidden="true">
           <path d="M8 0v26M1.5 19.5 8 26l6.5-6.5" stroke="currentColor" strokeWidth="1.1" />
         </svg>
       </button>
-      {step === 3 && !entered ? (
-        <button className="corner" onClick={onReturn} aria-label="Back to developers">
-          <span>Back to developers</span>
+      {step === 3 ? (
+        <button className="corner" onClick={onReturn} aria-label={returnLabel}>
+          <span>{returnLabel}</span>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M7 3 2 8l5 5M2 8h10a5 5 0 0 1 0 10H8" stroke="currentColor" strokeWidth="1.35"/>
           </svg>

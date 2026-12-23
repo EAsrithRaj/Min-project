@@ -80,7 +80,7 @@ async function capture(width, height, prefix, fallback = false) {
       await page.waitForSelector('#chosen-name')
       assert.equal((await page.locator('#chosen-name').innerText()).toLowerCase(), id)
       await shot(id + '-title')
-      await page.locator('.advance').click()
+      await page.getByRole('button', { name: 'Choose another' }).click()
       await page.waitForSelector('.passage', { state: 'detached' })
     }
   }

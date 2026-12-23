@@ -9,11 +9,13 @@ import { Opening } from './components/scenes/Opening'
 import { Developers } from './components/scenes/Developers'
 import { Guide } from './components/transitions/Guide'
 import { TitlePlate } from './components/transitions/TitlePlate'
+import { Portfolio } from './components/portfolio/Portfolio'
 import type { Profile } from './data/profile'
 
 export function Entrance() {
   const root = useRef<HTMLDivElement>(null)
   const distance = useRef<HTMLDivElement>(null)
+  const passage = useRef<HTMLDivElement>(null)
   const focusAfterScroll = useRef<string | null>(null)
   const [selected, setSelected] = useState<Profile | null>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -21,7 +23,7 @@ export function Entrance() {
   const [override, setOverride] = useState<boolean | null>(null)
   const reduced = override ?? systemReduced
   const clear = useCallback(() => setSelected(null), [])
-  const { phase, prepared, entered } = useEntranceMotion(root, selected, reduced, clear)
+  const { phase, prepared, entered, onScreen } = useEntranceMotion(root, selected, reduced, clear)
   const choosing = phase === 'developers'
   const step = selected ? 3 : choosing ? 2 : 1
 
@@ -67,33 +69,45 @@ export function Entrance() {
     }
   }
 
+  function goToTitle() {
+    go(distance.current!.offsetHeight + passage.current!.offsetHeight)
+    root.current!.querySelector<HTMLElement>('.advance')?.focus({ preventScroll: true })
+  }
+
   function advance() {
-    if (entered || step === 1) showChoices()
+    if (step === 1) showChoices()
     else if (step === 2) navigate('opening')
-    else go(document.documentElement.scrollHeight)
+    else if (entered) {
+      const portfolio = root.current!.querySelector<HTMLElement>('.portfolio')!
+      portfolio.focus({ preventScroll: true })
+      portfolio.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' })
+    } else goToTitle()
   }
   return (
-    <div className="sequence" ref={root} data-still={reduced || undefined} data-selected={selected?.id}>
-      <main className="stage" data-phase={phase}>
-        <Navigation reduced={reduced} toggleMotion={() => setOverride(!reduced)} openPanel={setPanel}
-          onReset={() => navigate('opening')} />
-        <Opening />
-        <Developers onChoose={navigate} selected={selected} prepared={prepared} active={phase !== 'opening' && !panel}
-          still={reduced} interactive={choosing && !selected} />
-        {selected && <>
-          <Guide key={selected.id} profile={selected} />
-          <TitlePlate person={selected} visible={entered} />
-        </>}
-        <Atmosphere still={reduced || !!panel} />
-        <SceneControls step={step} entered={entered} onAction={advance} onReturn={showChoices}
-          onArtwork={() => setPanel('artwork')} />
-        <p className="sr-only" role="status">
-          {selected ? `${selected.name} selected. ${entered ? 'Portfolio title.' : 'Scroll to enter.'}` : choosing ? 'Select a developer.' : ''}
-        </p>
-      </main>
-      <div ref={distance} className="approach" />
-      {selected && <div className="passage" />}
+    <main className="sequence" ref={root} data-still={reduced || undefined} data-selected={selected?.id}>
+      <div className="entrance-track">
+        <div className="stage" data-phase={phase}>
+          <Navigation reduced={reduced} toggleMotion={() => setOverride(!reduced)} openPanel={setPanel}
+            onReset={() => navigate('opening')} />
+          <Opening />
+          <Developers onChoose={navigate} selected={selected} prepared={prepared} active={onScreen && phase !== 'opening' && !panel}
+            still={reduced} interactive={choosing && !selected} />
+          {selected && <>
+            <Guide key={selected.id} profile={selected} />
+            <TitlePlate person={selected} visible={entered} />
+          </>}
+          <Atmosphere still={reduced || !!panel || !onScreen} />
+          <SceneControls step={step} entered={entered} onAction={advance} onReturn={showChoices}
+            onArtwork={() => setPanel('artwork')} />
+          <p className="sr-only" role="status">
+            {selected ? `${selected.name} selected. ${entered ? 'Portfolio title.' : 'Scroll to enter.'}` : choosing ? 'Select a developer.' : ''}
+          </p>
+        </div>
+        <div ref={distance} className="approach" />
+        {selected && <div className="passage" ref={passage} />}
+      </div>
+      {selected && <Portfolio key={selected.id} person={selected} active={entered} onTop={goToTitle} onChange={showChoices} />}
       {panel && <ArchiveDialog panel={panel} navigate={navigate} onDismiss={() => setPanel(null)} />}
-    </div>
+    </main>
   )
 }

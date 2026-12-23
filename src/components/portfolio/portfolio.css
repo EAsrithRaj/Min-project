@@ -1,0 +1,29 @@
+.portfolio {
+  --bound: max(var(--edge), (100vw - 1560px) / 2);
+  background: var(--obsidian);
+  color: var(--ivory);
+}
+.portfolio:focus { outline: none }
+.introduction, .contact { padding: clamp(64px, 9vw, 156px) var(--bound) }
+.introduction { font: 400 clamp(30px, 4.5vw, 74px)/1.16 var(--serif); text-wrap: balance }
+.contact { border-top: 1px solid #e5d3b728; padding-bottom: var(--inset) }
+.contact h2 { color: #c6b49a; margin-bottom: 28px }
+.mail {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+  font: 400 clamp(22px, 7.5vw, 130px)/1.12 var(--serif);
+  letter-spacing: -.03em;
+  margin-bottom: .44em;
+}
+.mail svg { margin-left: .4em; width: .68em; height: .68em; color: #b79c79 }
+.end-links {
+  border-top: 1px solid #e5d3b72b;
+  margin-top: clamp(54px, 10vw, 150px);
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+}
+.end-links button { min-height: 44px; font-size: 14px }
