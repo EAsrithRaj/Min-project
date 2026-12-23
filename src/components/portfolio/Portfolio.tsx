@@ -18,7 +18,7 @@ export function Portfolio({ person, active, onTop, onChange }: PortfolioProps) {
   const cv = localFile(person.cv)
   return (
     <section tabIndex={-1} aria-label={person.name + ' portfolio'} inert={!active} className="portfolio">
-      {person.introduction.trim() && <section className="introduction" aria-label="Introduction">
+      {person.introduction.trim() && <section id="introduction" className="introduction" aria-label="Introduction">
         <p>{person.introduction}</p>
       </section>}
       <Projects person={person} />

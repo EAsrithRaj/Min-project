@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { profiles } from '../../data'
 import type { Profile } from '../../data/profile'
 import { Hand } from '../hand/Hand'
@@ -11,15 +11,22 @@ interface DialogProps {
   panel: Panel
   onDismiss: () => void
   navigate: (destination: Destination) => void
+  visitSection: (id: string) => void
 }
 
-export function ArchiveDialog({ panel, onDismiss, navigate }: DialogProps) {
+export function ArchiveDialog({ panel, onDismiss, navigate, visitSection }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [sections, setSections] = useState<string[]>([])
   useLayoutEffect(() => {
     const sheet = dialog.current!
+    if (panel === 'index') {
+      // The rendered portfolio is the source of truth for optional sections.
+      const targets = document.querySelectorAll('.portfolio:not([inert]) > [id]')
+      setSections(Array.from(targets, target => target.id))
+    }
     sheet.showModal()
     return () => sheet.close()
-  }, [])
+  }, [panel])
 
   return (
     <dialog className="archive-dialog" ref={dialog} aria-labelledby="panel-title" onCancel={onDismiss}
@@ -34,8 +41,13 @@ export function ArchiveDialog({ panel, onDismiss, navigate }: DialogProps) {
           </button>
         </div>
         {panel === 'index' ? (
-          <nav className="archive-index" aria-label="Archive index">
+          <nav className="archive-index" aria-label="Archive index" data-portfolio={!!sections.length || undefined}>
             <h2 id="panel-title">Index</h2>
+            {!!sections.length && <div className="section-links" role="group" aria-label="This portfolio">
+              {sections.map(id => <button key={id} onClick={() => visitSection(id)}>
+                {id.charAt(0).toUpperCase() + id.slice(1)} <span aria-hidden="true">↓</span>
+              </button>)}
+            </div>}
             <button onClick={() => navigate('opening')}><small>01</small>Opening</button>
             <button onClick={() => navigate('developers')}><small>02</small>Developers</button>
             {profiles.map(person => (

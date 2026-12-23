@@ -103,27 +103,69 @@ for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god'
   })
 }
 
+async function audit(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+    .map(animation => animation.finished.catch(() => {}))))
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+  expect(violations.map(v => [v.id, v.nodes.map(node => [node.target, node.failureSummary])])).toEqual([])
+}
+
 test('automatic WCAG checks across the entrance, dialogs and chosen title', async ({ live: page }) => {
   await open(page)
-  const audit = async () => {
-    await page.evaluate(() => Promise.all(document.getAnimations()
-      .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
-      .map(animation => animation.finished.catch(() => {}))))
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
-    expect(violations.map(v => [v.id, v.nodes.map(node => [node.target, node.failureSummary])])).toEqual([])
-  }
-  await audit()
+  await audit(page)
   await page.getByRole('button', { name: 'Artwork info' }).click()
-  await audit()
+  await audit(page)
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Index' }).click()
-  await audit()
+  await expect(page.getByRole('group', { name: 'This portfolio' })).toHaveCount(0)
+  await audit(page)
   await page.getByRole('button', { name: 'Close' }).click()
   await scroll(page, 1)
-  await audit()
+  await audit(page)
   await page.locator('.profile').last().click()
   await scroll(page, 2)
-  await audit()
+  await audit(page)
+})
+
+test('automatic WCAG checks across both exhibitions, interests and contact areas', async ({ live: page }) => {
+  for (const id of ['asrith', 'sushanth']) {
+    await page.goto('/?profile=' + id)
+    await page.evaluate(() => document.fonts.ready)
+    for (const target of ['#projects', '#interests', '#contact']) {
+      await page.locator(target).evaluate(section => section.scrollIntoView({ behavior: 'instant' }))
+      await expect(page.locator(target)).toBeInViewport()
+      await audit(page)
+    }
+  }
+})
+
+test('profile index offers only visible sections and sends keyboard focus there', async ({ live: page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/?profile=sushanth')
+  const menu = page.getByRole('button', { name: 'Index' })
+  const group = page.getByRole('group', { name: 'This portfolio' })
+  for (const section of ['Projects', 'Interests', 'Contact']) {
+    await menu.click()
+    await expect(group.getByRole('button')).toHaveCount(3)
+    if (section === 'Projects') await audit(page)
+    const shortcut = group.getByRole('button', { name: section, exact: true })
+    await shortcut.focus()
+    await page.keyboard.press('Enter')
+    const destination = page.locator('#' + section.toLowerCase())
+    await expect(destination).toBeFocused()
+    await expect(destination).toBeInViewport()
+    if (section !== 'Contact') {
+      await page.getByRole('button', { name: 'Back to top' }).click()
+      await expect(menu).toBeInViewport()
+    }
+  }
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.locator('#contact')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Switch profile' })).toBeInViewport()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('#contact')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Switch profile' })).toBeInViewport()
 })
 
 test('motion preference disables GPU animation and partial scroll transforms', async ({ live: page }) => {
@@ -289,6 +331,7 @@ test('portfolio contact follows each selection and returns to the right title an
     const hero = page.locator('.inscription')
     const portfolio = page.getByRole('region', { name: name + ' portfolio', exact: true })
     await expect(hero.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:' + email)
+    for (const link of await hero.getByRole('link').all()) await link.click({ trial: true })
     for (const section of [hero, portfolio.locator('footer')]) {
       await expect(section.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/' + handle)
       await expect(section.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/' + linkedin)

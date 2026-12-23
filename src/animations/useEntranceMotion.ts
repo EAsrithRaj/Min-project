@@ -54,7 +54,9 @@ export function useEntranceMotion(
       path?.progress(Math.max(0, position - 1))
       if (position > .02) setPrepared(true)
       setPhase(position >= .72 ? 'developers' : position >= .32 ? 'reveal' : 'opening')
-      setEntered(position > 1.82)
+      // Enable the portfolio as the name finishes appearing. A visitor can
+      // pause or tap during the last part of the scroll, especially on touch.
+      setEntered(position >= (reduced ? 1.5 : 1.72))
       if (selected && previous >= .97 && position < .97) leave()
     }
     // A full ScrollTrigger refresh briefly scrolls to zero for measurement.

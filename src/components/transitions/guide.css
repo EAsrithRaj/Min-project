@@ -46,6 +46,8 @@
   justify-content: center;
   margin-top: clamp(12px, 3.2svh, 44px);
 }
+.title-plate[inert] .profile-links { visibility: hidden; opacity: 0 }
+.title-plate:not([inert]) .profile-links { transition: opacity .25s ease }
 .title-plate:not([inert]) .profile-links a { pointer-events: auto }
 @media (max-aspect-ratio: 1/1) {
   .passage { height: 92svh }

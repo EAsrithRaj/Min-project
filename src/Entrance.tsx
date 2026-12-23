@@ -98,14 +98,26 @@ export function Entrance() {
     root.current!.querySelector<HTMLElement>('.advance')?.focus({ preventScroll: true })
   }
 
+  function showSection(target: HTMLElement) {
+    target.tabIndex = -1
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' })
+  }
+
+  function visitSection(id: string) {
+    setPanel(null)
+    // Let the native dialog restore focus before moving to the chosen section.
+    requestAnimationFrame(() => {
+      const section = document.getElementById(id)
+      if (section) showSection(section)
+    })
+  }
+
   function advance() {
     if (step === 1) showChoices()
     else if (step === 2) navigate('opening')
-    else if (entered) {
-      const portfolio = root.current!.querySelector<HTMLElement>('.portfolio')!
-      portfolio.focus({ preventScroll: true })
-      portfolio.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' })
-    } else goToTitle()
+    else if (entered) showSection(root.current!.querySelector<HTMLElement>('.portfolio')!)
+    else goToTitle()
   }
   return (
     <main className="sequence" ref={root} data-still={reduced || undefined} data-selected={selected?.id}>
@@ -131,7 +143,7 @@ export function Entrance() {
         {selected && <div className="passage" ref={passage} />}
       </div>
       {selected && <Portfolio key={selected.id} person={selected} active={entered} onTop={goToTitle} onChange={showChoices} />}
-      {panel && <ArchiveDialog panel={panel} navigate={navigate} onDismiss={() => setPanel(null)} />}
+      {panel && <ArchiveDialog panel={panel} navigate={navigate} visitSection={visitSection} onDismiss={() => setPanel(null)} />}
     </main>
   )
 }
