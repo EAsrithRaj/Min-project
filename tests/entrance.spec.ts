@@ -327,3 +327,31 @@ test('static portraits survive a lost graphics context', async ({ live: page }) 
   await scroll(page, 2)
   await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
 })
+
+test('each portfolio shows only its own interest and three non-interactive reserved slots', async ({ live: page }) => {
+  await open(page)
+  await scroll(page, 1)
+  for (const [name, interest, illustration] of [['Asrith', 'Formula 1', 'flag'], ['Sushanth', 'Video games', 'controller']]) {
+    await page.getByRole('button', { name: name + ' Engineer' }).click()
+    await scroll(page, 2)
+    const portfolio = page.getByRole('region', { name: name + ' portfolio', exact: true })
+    await expect(portfolio).toBeAttached()
+    await page.getByRole('button', { name: 'Explore portfolio' }).click()
+    await expect(portfolio.locator('#projects-heading')).toBeInViewport()
+    await expect(portfolio.locator('[data-reserved]')).toHaveCount(3)
+    await expect(portfolio.locator('.project-card a, .project-card button, .project-record')).toHaveCount(0)
+    await expect(portfolio.locator('.introduction, .details, [download]')).toHaveCount(0)
+    for (const image of await portfolio.locator('.project-card img').all()) {
+      await image.scrollIntoViewIfNeeded()
+      await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    }
+    await expect(portfolio.locator('.interest h2')).toHaveText(interest)
+    const art = portfolio.locator('.interest img')
+    await art.scrollIntoViewIfNeeded()
+    await expect(art).toHaveAttribute('src', new RegExp(illustration + '-.*webp'))
+    await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+    await page.keyboard.press('Escape')
+    await expect(portfolio).toHaveCount(0)
+  }
+})

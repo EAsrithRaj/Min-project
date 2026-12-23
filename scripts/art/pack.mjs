@@ -5,7 +5,7 @@ import sharp from 'sharp'
 const target = 'src/assets/portfolio'
 await mkdir(target, { recursive: true })
 const selected = process.argv.slice(2)
-for (const name of selected.length ? selected : ['orbit', 'column', 'shell']) {
+for (const name of selected.length ? selected : ['orbit', 'column', 'shell', 'flag', 'controller']) {
   const file = `${target}/${name}.webp`
   const input = sharp(`.cache/profiles/renders/${name}.png`)
   const { width, height, hasAlpha } = await input.metadata()

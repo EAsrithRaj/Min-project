@@ -1,0 +1,72 @@
+.interest {
+  --source: 77%;
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(56px, 6vw, 108px) var(--bound);
+  min-height: clamp(340px, 36vw, 630px);
+  overflow: clip;
+  background: radial-gradient(ellipse 53% 142% at var(--source) 38%, #473a2d, #211c17 56%, #141312 94%);
+  border-top: 1px solid #e5d3b722;
+}
+.interest::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .048;
+  pointer-events: none;
+  background: url('../../assets/surface/grain.webp');
+}
+.interest img {
+  position: absolute;
+  left: var(--source);
+  top: 50%;
+  translate: -50% -50%;
+  width: min(60vw, 1010px);
+  height: auto;
+  z-index: -1;
+  filter: drop-shadow(0 24px 40px #07060573);
+}
+.interest-copy { width: 47%; overflow-wrap: anywhere }
+.interest-copy .caption {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+  color: #c7b69a;
+  margin-bottom: 1.55em;
+}
+.interest-copy .caption::before { content: ''; width: 3.25em; height: 1px; background: var(--bronze) }
+.interest h2 { font: 400 clamp(70px, 9.1vw, 155px)/1.04 var(--serif); letter-spacing: -.034em; word-spacing: .055em }
+.interest-note { margin-top: 28px; max-width: 36ch; color: #c8c2b8; font-size: 18px; line-height: 1.55 }
+.interest[data-illustration="flag"] h2 { font-style: italic }
+.interest[data-illustration="controller"] {
+  --source: 26%;
+  justify-content: flex-end;
+  background: radial-gradient(ellipse 48% 108% at var(--source) 30%, #433f39, #222120 60%, #141415);
+}
+.interest[data-illustration="controller"] img { top: 46%; width: min(45vw, 775px) }
+.interest:not([data-illustration]) { min-height: auto }
+.interest:not([data-illustration]) .interest-copy { width: 100% }
+@media (max-width: 760px) {
+  .interest, .interest[data-illustration="controller"] {
+    --source: 50%;
+    padding-block: 0 clamp(48px, 12vw, 80px);
+    flex-direction: column;
+    text-align: center;
+  }
+  .interest:not([data-illustration]) { padding-top: 54px }
+  .interest img, .interest[data-illustration="controller"] img {
+    position: relative;
+    inset: auto;
+    translate: none;
+    width: 94vw;
+    margin: -3vw 0 -2vw;
+  }
+  .interest[data-illustration="controller"] img { width: 88vw; left: -3vw; top: auto }
+  .interest-copy { width: 100% }
+  .interest-copy .caption { justify-content: center; font-size: 10px; margin-bottom: 1em }
+  .interest-copy .caption::after { content: ''; width: 3.25em; height: 1px; background: var(--bronze) }
+  .interest h2 { font-size: clamp(60px, 16vw, 112px) }
+  .interest-note { margin-inline: auto }
+}

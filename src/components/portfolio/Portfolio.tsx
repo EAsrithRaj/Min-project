@@ -3,6 +3,7 @@ import { emailHref, localFile } from '../../data/links'
 import { OutwardArrow, ProfileLinks } from './ProfileLinks'
 import { Projects } from './Projects'
 import { Details } from './Details'
+import { Interests } from './Interests'
 import './portfolio.css'
 
 interface PortfolioProps {
@@ -22,6 +23,7 @@ export function Portfolio({ person, active, onTop, onChange }: PortfolioProps) {
       </section>}
       <Projects person={person} />
       <Details person={person} />
+      <Interests entries={person.interests} />
       <footer id="contact" className="contact" aria-labelledby="contact-heading">
         <h2 className="caption" id="contact-heading">Contact · {person.name}</h2>
         {mailto && <a className="mail" href={mailto}>{person.contact.email}<OutwardArrow /></a>}
