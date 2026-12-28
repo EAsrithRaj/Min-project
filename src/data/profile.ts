@@ -36,7 +36,7 @@ export interface Profile {
   id: ProfileId
   name: string
   role: string
-  portrait: `/models/${string}.glb`
+  portrait: `/portraits/${string}.points` | `/models/${string}.glb`
   hand: 'adam' | 'god'
   side: 'left' | 'right'
   introduction: string

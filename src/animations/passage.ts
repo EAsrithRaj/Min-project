@@ -32,12 +32,12 @@ export function passageTimeline(root: HTMLElement, person: Profile, reduced: boo
   return timeline
     .to('.travel', {
       x: -direction * (exhibition.offsetWidth / 4 + (compact ? 0 : width * .244)),
-      y: height * (compact ? .325 : .49) - exhibition.offsetTop + exhibition.offsetHeight / 2,
+      y: height * (compact ? .325 : .46) - exhibition.offsetTop + exhibition.offsetHeight / 2,
       ...move,
     }, reduced ? .39 : 0)
     .to('.artwork', {
-      scale: Math.min(1.55, height * (compact ? .42 : .76) / exhibition.offsetHeight,
-        width * (compact ? .8 : .56) / exhibition.offsetHeight),
+      scale: Math.min(1.61, height * (compact ? .46 : .78) / exhibition.offsetHeight,
+        width * (compact ? .86 : .52) / exhibition.offsetHeight),
       transformOrigin: origin, ...move,
     }, reduced ? .39 : 0)
     // Fill the gap while the still portrait is invisible and changes sides.

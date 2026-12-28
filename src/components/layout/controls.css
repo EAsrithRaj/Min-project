@@ -72,6 +72,8 @@
 .corner:hover, .utilities button:hover { color: white }
 .home img { transition: opacity .3s }
 .home:hover img { opacity: .72 }
+.utilities, .step, .corner { transition: opacity .28s ease, visibility .28s ease }
+[data-hidden="true"] { opacity: 0; visibility: hidden; pointer-events: none }
 @media (max-width: 670px) {
   .utilities { gap: 24px }
   .utilities .motion { gap: 4px }

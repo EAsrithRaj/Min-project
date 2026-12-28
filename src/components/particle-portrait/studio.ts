@@ -1,111 +1,80 @@
-import {
-  DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping,
-  OrthographicCamera, PCFShadowMap, Scene, SpotLight, WebGLRenderer,
-} from 'three'
-import type { ProfileId } from '../../data/profile'
-import { geometryOf, type Surface } from './surface'
-import { makeParticles, portraitCenter, portraitHeight } from './particles'
+import { OrthographicCamera, WebGLRenderer, type Texture } from 'three'
 import type { Cloud } from './cloud'
+import type { PhotoCloud } from './photo'
+import { makeParticles } from './particles'
+import { galleryHeight, portraitCenter, portraitHeight } from './cloud'
 
-/** One context. Each plinth has its own viewport and light direction. */
-export function createStudio(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+type Source = Cloud | PhotoCloud
+
+/** One WebGL context, with a shared flow field spanning the two viewports. */
+export function createStudio(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, flow: Texture) {
+  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: false })
   renderer.setClearColor(0x000000, 0)
   renderer.autoClear = false
-  renderer.toneMapping = NeutralToneMapping
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = PCFShadowMap
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 12)
   camera.position.z = 4
-  const gallery = new Scene()
-  const key = new SpotLight(0xfff2e4, 2.58, 0, .46, .83, 0)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.near = 1
-  key.shadow.camera.far = 6
-  key.shadow.normalBias = .003
-  key.shadow.bias = -.00025
-  key.shadow.radius = 5
-  key.target.position.y = .17
-  const fill = new DirectionalLight(0xe1e5f0, .53)
-  const rim = new DirectionalLight(0xffdfb7, 2.55)
-  gallery.add(key, key.target, fill, rim, new HemisphereLight(0xfff6ed, 0x88756c, .67))
-  const stone = new MeshStandardMaterial({ roughness: .78, metalness: 0, vertexColors: true })
-  const busts = new Map<ProfileId, Mesh>()
-  let particles: ReturnType<typeof makeParticles> | undefined
-  let half = 0, height = 0
-
-  function frame(column: number, span: number, center: number) {
-    const extent = span * half / height / 2
-    camera.left = -extent
-    camera.right = extent
-    camera.top = center + span / 2
-    camera.bottom = center - span / 2
-    camera.updateProjectionMatrix()
-    renderer.setViewport(column * half, 0, half, height)
-  }
+  const views = new Map<Source, ReturnType<typeof makeParticles>>()
+  let width = 0, height = 0
+  let columns = 2
 
   return {
-    begin(profile: boolean) {
-      // The profile fills just its own column, enlarged by the GSAP passage.
+    retain(sources: Set<Source | null | undefined>) {
+      for (const [source, view] of views) {
+        if (sources.has(source)) continue
+        view.dispose()
+        views.delete(source)
+      }
+    },
+    resize(profile: boolean, small: boolean) {
       const { clientWidth: w, clientHeight: h } = canvas
-      const columns = profile ? 1 : 2
-      const ratio = Math.min(2, devicePixelRatio) * (profile ? 1.55 : 1.12)
-      height = Math.max(1, Math.min(1800, Math.round(h * ratio)))
-      half = Math.max(1, Math.round(w / columns * height / (h || 1)))
-      if (canvas.width !== half * columns || canvas.height !== height) {
-        renderer.setSize(half * columns, height, false)
+      columns = profile ? 1 : 2
+      // Account for the scale applied by the passage timeline. Multisampling
+      // is unnecessary since the point shader already filters its own edges.
+      const ratio = profile ? (small ? 3.25 : Math.min(2.75, Math.max(2, devicePixelRatio * 1.45)))
+        : Math.min(2.5, Math.max(1.65, devicePixelRatio))
+      height = Math.max(1, Math.min(small ? 960 : 1550, Math.round(h * ratio)))
+      width = Math.max(1, Math.round(w / columns * height / (h || 1)))
+      if (canvas.width !== width * columns || canvas.height !== height) {
+        renderer.setSize(width * columns, height, false)
       }
-      renderer.setClearAlpha(0)
-      renderer.clear()
     },
-
-    marble(id: ProfileId, surface: Surface, column: number, highlighted: ProfileId | null) {
-      let bust = busts.get(id)
-      const side = column === 0 ? 1 : -1
-      if (!bust) {
-        bust = new Mesh(geometryOf(surface), stone)
-        bust.castShadow = bust.receiveShadow = true
-        bust.rotation.y = side * .16
-        busts.set(id, bust)
+    clear() { renderer.clear() },
+    draw(source: Source, column: number, small: boolean, time: number, motion: boolean,
+      strength = 1, assembly = 1, sweep = 3, yaw = 0, pitch = 0, lightX = 3, lightY = 3) {
+      let view = views.get(source)
+      if (!view) {
+        view = makeParticles(source, flow)
+        views.set(source, view)
       }
-      const strength = !highlighted ? 1 : highlighted === id ? 1.31 : .39
-      key.position.set(-1.58 * side, 2.65, 2.32)
-      fill.position.set(2.1 * side, .26, 1.28)
-      rim.position.set(1.2 * side, 1.47, -1.37)
-      stone.color.setScalar(strength)
-      frame(column, 2.19, 0)
-      gallery.add(bust)
-      renderer.render(gallery, camera)
-      gallery.remove(bust)
-    },
-
-    setCloud(cloud?: Cloud) {
-      particles?.dispose()
-      particles = cloud && makeParticles(cloud)
-    },
-
-    portrait(time: number, assembly: number, sweep: number, still: boolean,
-      yaw: number, pitch: number, lightX: number, lightY: number) {
-      if (!particles) return
-      const { points, uniforms } = particles
-      uniforms.pixelUnit.value = height / portraitHeight
-      uniforms.motion.value = still ? 0 : 1
+      view.density(small)
+      const profile = columns === 1 || 'diameters' in source
+      const span = profile ? portraitHeight : galleryHeight
+      const center = profile ? portraitCenter : 0
+      const { points, uniforms } = view
+      uniforms.span.value = span
+      uniforms.center.value = center
+      uniforms.columnX.value = (column + .5 - columns * .5) * width / height
+      uniforms.portrait.value = Number(columns === 1)
+      uniforms.strength.value = strength
+      uniforms.pixelUnit.value = height / span
+      uniforms.motion.value = Number(motion)
       uniforms.time.value = time
       uniforms.assembly.value = assembly
       uniforms.sweep.value = sweep
       uniforms.gaze.value.set(yaw, pitch)
       uniforms.lamp.value.set(lightX, lightY)
-      frame(0, portraitHeight, portraitCenter)
+      const extent = span * width / height / 2
+      camera.left = -extent
+      camera.right = extent
+      camera.top = center + span / 2
+      camera.bottom = center - span / 2
+      camera.updateProjectionMatrix()
+      renderer.setViewport(column * width, 0, width, height)
       renderer.render(points, camera)
     },
-
     dispose() {
-      particles?.dispose()
-      for (const bust of busts.values()) bust.geometry.dispose()
-      busts.clear()
-      stone.dispose()
-      key.shadow.dispose()
+      for (const view of views.values()) view.dispose()
+      views.clear()
       renderer.dispose()
     },
   }

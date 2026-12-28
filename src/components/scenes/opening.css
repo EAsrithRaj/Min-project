@@ -15,19 +15,22 @@
 }
 .hand--adam {
   right: 51%;
+  transform-origin: 70% 50%;
   transform: translateY(-53%);
   mask-image: linear-gradient(to right, transparent 2%, #0003 28%, #000b 54%, black 78%);
 }
 .hand--god {
   left: 51%;
+  transform-origin: 30% 50%;
   transform: translateY(-50%);
   mask-image: linear-gradient(to left, transparent 2%, #0003 28%, #000b 54%, black 78%);
 }
 .title-block {
   position: absolute;
-  top: 55.5%;
+  top: 56%;
   width: 100%;
   text-align: center;
+  color: #f3e8d7;
 }
 h1 {
   font: 400 min(10.4vw, 16.2svh)/1 var(--serif);
@@ -65,6 +68,7 @@ h1 em { font-weight: 400; letter-spacing: -.035em }
   transform: translate(-50%, -50%);
   background: #f8e4c3;
   border-radius: 50%;
+  opacity: var(--spark, 1);
   box-shadow: 0 0 8px 2px #edca8c85, 0 0 32px 8px #ecbf7052, 0 0 80px 36px #ba833226;
 }
 @media (max-height: 420px) and (orientation: landscape) {
@@ -79,9 +83,10 @@ h1 em { font-weight: 400; letter-spacing: -.035em }
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   background: url('../../assets/surface/motes.svg') center/contain;
+  opacity: var(--spark, 1);
   animation: drift 9s ease-in-out infinite alternate;
 }
 @keyframes drift {
-  from { opacity: .74; translate: 0 -4%; rotate: -3deg }
-  to { opacity: 1; translate: 0 6%; rotate: 4deg }
+  from { translate: 0 -4%; rotate: -3deg }
+  to { translate: 0 6%; rotate: 4deg }
 }

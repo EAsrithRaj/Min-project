@@ -2,8 +2,8 @@
   position: absolute;
   inset: 0;
   --column: min(39vw, 68svh);
-  --height: min(42vw, 54svh);
-  --baseline: 66%;
+  --height: min(46vw, 60svh);
+  --baseline: 69%;
   text-align: center;
 }
 #developer-title {
@@ -38,8 +38,13 @@
 .sculptures { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden }
 .sculptures[data-ready] { visibility: visible }
 .portraits:has([data-ready]) .poster { visibility: hidden }
-[data-portrait] .sculptures { width: 50% }
-[data-portrait="asrith"] .sculptures { left: 50% }
+/* Leave space for both shoulders and the particles leaving their edges. */
+[data-portrait] .sculptures {
+  left: 25%;
+  translate: -50% 0;
+  width: calc(var(--height) * 1.22);
+}
+[data-portrait="asrith"] .sculptures { left: 75% }
 [data-portrait] .lights { opacity: .14 }
 [data-portrait] .poster[data-lit="true"] { filter: none }
 .assembly-ring, .bust-error {
@@ -103,7 +108,7 @@
 [data-selected] #developer-title { opacity: 0 !important }
 
 @media (max-aspect-ratio: 1/1) {
-  .developers { --column: 48vw; --height: min(50vw, 41svh); --baseline: 59% }
+  .developers { --column: 48vw; --height: min(62vw, 46svh); --baseline: 62% }
   #developer-title { top: min(21svh, calc(47svh - var(--height) * .8)) }
   .profile-name { font-size: 10.6vw }
   .role { font-size: 10px }
@@ -114,3 +119,29 @@
   .profile { padding-bottom: 7px }
   #developer-title { top: 6%; font-size: 10px }
 }
+
+/* The title, navigation and fresco keep their original place in the passage. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 68% 60% at 50% 42%, #4a1017 0%, #31090f 48%, #1a0407 100%);
+  opacity: var(--print-wash, 0);
+  pointer-events: none;
+}
+.stage[data-phase="developers"] { --ivory: #ffecd0; --ash: #e7b59b; --bronze: #efc192 }
+.stage[data-phase="developers"] :is(.role, .advance, .advance svg, .corner, .step, .utilities .motion,
+  .setting, .inscription .caption, .inscription .profile-links a, #developer-title) { color: #f6d9bd }
+.stage[data-phase="developers"] :is(.home svg, .profile-name, #chosen-name, .profile[data-lit="true"] .profile-name) { color: #ffebcd }
+.stage[data-phase="developers"] .inscription .caption::before,
+.stage[data-phase="developers"] .inscription .caption::after { background: #f6d9bd80 }
+.stage[data-phase="developers"] .light::before { opacity: .55 }
+.stage[data-phase="developers"] .light::after {
+  background: radial-gradient(ellipse 39% 1.8% at 50% 91.75%, #110204c4, transparent 91%);
+}
+.stage [data-portrait] .lights { opacity: 0 }
+.stage [data-portrait] .sculptures, .profile { touch-action: pan-y pinch-zoom }
+.stage [data-portrait] .sculptures { pointer-events: auto }
+.stage .assembly-ring { color: #ffebcd }
+.stage[data-phase="developers"]::after { opacity: .014 }

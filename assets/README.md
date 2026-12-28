@@ -10,15 +10,19 @@
 - The original has **no alpha channel**. The two masks in `artwork/processed/` trace the arms in a 1100 × 340 region starting at (900, 1180). Run `npm run artwork` to apply masks, print toning and fine grain. The script verifies both opaque and transparent pixels in each derived WebP in `src/assets/hands/`. These are temporary, hand-traced crops. Native detail is limited by the source.
 - The entrance pairs the two crops. Asrith uses Adam on the left reaching right. Sushanth uses God's hand on the right reaching left. Both preserve the painting's orientation. Vite bundles only the small crops. No request to Wikimedia is needed in the application.
 
-## Personal sculptures
+## Photo portraits
 
-The two GLBs contain independent head-and-shoulder sculptures. Asrith's face and frames were fitted from manually marked points on his supplied views. Sushanth's fit used facial landmarks detected locally and manually checked correspondences across views. The likenesses are artistic reconstructions. The photographs and reference boards stay out of the build.
+Asrith’s [particle data](../public/portraits/asrith.points) comes from the large front photograph on his multi-view sheet. The [offline sampler](../scripts/prepare-portrait.mjs) cropped the top 1,086 × 1,125 pixels and removed the backdrop. The chooser and profile share 15,900 samples. Compact screens draw the first 7,200, with sizes computed for the wider spacing. The original and review images stay in [private storage](photographs/README.md).
+
+## Sculpture files
+
+The original Asrith sculpture is archived outside the build. Sushanth still uses his existing GLB for the chooser and profile. Asrith's face and frames were fitted from manually marked points on his supplied views. Sushanth's fit used facial landmarks detected locally and manually checked correspondences across views. The likenesses are artistic reconstructions. The photographs and reference boards stay out of the build.
 
 Both fits use the scan-derived face basis from [USC ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5), copyright 2020 USC Institute for Creative Technologies, under the [MIT license](../public/licenses/ICT-FaceKit-MIT.txt). The license is also embedded in each GLB. Each fit uses its own shape coefficients, camera alignment and facial refinements. Hair, facial relief, drapery, clasps and pedestals were modeled for this project. Blender exported the geometry with vertex color, normals and sampling weights. The files use meshopt compression and quantized positions.
 
 | Model | Triangles | File size | Distinguishing details |
 | --- | ---: | ---: | --- |
-| [Asrith](../public/models/asrith-bust.glb) | 273,804 | 1,605,896 bytes | Swept curls, glasses, rosette clasp |
+| [Asrith · archived](portraits/archive/asrith-bust.glb) | 273,804 | 1,605,896 bytes | Swept curls, glasses, rosette clasp |
 | [Sushanth](../public/models/sushanth-bust.glb) | 236,372 | 1,382,080 bytes | Cropped waves, moustache, laurel clasp |
 
 The supplied dot portrait informed the loading circle, assembly and light motion. The site contains no character model, texture or remote resource from that example.
@@ -30,7 +34,8 @@ Asrith and Sushanth supplied names, the professional title Engineer, contact lin
 | Location | Purpose |
 | --- | --- |
 | [Photograph inputs](photographs/) and [project inputs](project-imagery/) | Private originals. Git ignores inputs and Vite denies direct requests to those folders. |
-| [Bust models](../public/models/) | Static sculptures and particle source geometry |
+| [Particle portraits](../public/portraits/) | Derived positions, brightness, relief and dot sizes |
+| [Bust models](../public/models/) | Sushanth’s existing sculpture and particle source |
 | [Approved portrait files](../src/assets/portraits/approved/) | Optional public About photos |
 | [Project previews](../src/assets/projects/) and [CVs](../src/assets/cvs/) | Final public images and PDF downloads |
 | [Portfolio artwork](../src/assets/portfolio/) | Decorative local WebP renders for the reserved slots and the two interests |

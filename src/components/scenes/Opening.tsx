@@ -10,9 +10,6 @@ export function Opening() {
       </div>
       <div className="title-block">
         <h1 id="archive-title">The <em>Dark</em> Archive</h1>
-        <p className="byline">
-          Sushanth <span aria-hidden="true"/><span className="sr-only"> and </span> Asrith
-        </p>
       </div>
     </section>
   )

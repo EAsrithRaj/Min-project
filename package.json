@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "playwright test",
     "artwork": "node scripts/prepare-hands.mjs",
+    "portrait": "node scripts/prepare-portrait.mjs",
     "pretest": "npm run build",
     "screenshots": "npm run build && node scripts/capture.mjs"
   },

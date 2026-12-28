@@ -1,10 +1,37 @@
 # Portfolio review
 
-**23 December 2026 · 89 automated tests passed · 35 Chromium screenshots**
+## Asrith’s photo portrait
 
-[Run the site](../README.md) · [Edit profile and project data](content.md) · [Artwork register](../assets/README.md) · [Photo preparation](../assets/photographs/README.md)
+The chooser draws a still [photo-derived portrait](../public/portraits/asrith.points). The profile uses the same positions and brightness values for the ring assembly, single sweep and cursor light. A Chromium capture confirmed that both views bind the same position buffer. Hovering changed the surrounding spotlight while the pixels in Asrith’s canvas column remained identical.
 
-The shared entrance opens into two individual portfolios. Both retain the anonymous particle sculptures. Each exhibition contains three reserved cards. Neither profile displays a personal photograph, biography, professional history, unverified project or CV.
+The production build passed. Asrith’s direct link fetched a single 127,212-byte point file without his previous GLB, a mesh decoder or a sampling worker. The build excludes the [private photo and review material](../assets/photographs/README.md). The chooser continues to use Sushanth’s existing sculpture pending visual approval of Asrith.
+
+Twenty focused checks passed across Chromium desktop and phone, WebKit phone and Firefox desktop. These included a switch between 15,900 and 7,200 samples, reverse navigation, reduced motion, missing data and the canvas fallback. Phone checks used emulated viewports.
+
+## Earlier sculpture review
+
+The measurements and screenshots below document the previous two-sculpture version.
+
+**24 December 2026 · 31 focused portrait checks passed**
+
+[Edit profile and project data](content.md) · [Artwork register](../assets/README.md) · [Portrait preparation](../assets/photographs/README.md)
+
+The selector shows solid sculptures of Sushanth and Asrith. On each title, the selected GLB supplies the geometry for a particle portrait. The sculptures are artistic reconstructions fitted to the supplied views. Reference photos stay outside the build. Each exhibition still contains three reserved cards.
+
+## Portrait verification
+
+Both [Asrith’s archived GLB](../assets/portraits/archive/asrith-bust.glb) and [Sushanth’s GLB](../public/models/sushanth-bust.glb) reopened in Blender 5.3 with six meshes, the expected face counts and the sampling weights intact. Three.js decoded both files. The TypeScript check and production build passed. The production GLBs match the source GLBs byte for byte.
+
+| Browser | Focused checks passed |
+| --- | ---: |
+| Chromium desktop | 13 |
+| Chromium phone | 10 |
+| WebKit phone | 4 |
+| Firefox desktop | 4 |
+
+The [source checks](../tests/portrait-source.spec.ts) cover geometry, sampling, direct loading, assembly, return and a missing GLB. The [entrance checks](../tests/entrance.spec.ts) cover selection, navigation, reduced motion and the fallback paths. The phone configurations emulate touch and viewport size.
+
+In a separate Chromium check, the chooser had no idle WebGL draws. The profile drew 66,000 points on desktop and 26,000 on compact screens. Assembly took 2.6 seconds, followed by a single diagonal sweep. Pointer movement changed both the head angle and the light. The Index paused animation. Returning to the selector released the point buffers and shader program.
 
 ## Individual portfolios
 
@@ -34,7 +61,9 @@ The two full mobile views use a 390 px wide browser tall enough to show the enti
 | Asrith | [Adam reaches right](screenshots/desktop-asrith-guide.jpg) · [Travel left](screenshots/desktop-asrith-passage.jpg) | — | [Adam](screenshots/mobile-asrith-guide.jpg) |
 | Sushanth | [God reaches left](screenshots/desktop-sushanth-guide.jpg) · [Travel right](screenshots/desktop-sushanth-passage.jpg) | — | [God](screenshots/mobile-sushanth-guide.jpg) |
 
-## Build and browser checks
+## Earlier portfolio checks, 23 December 2026
+
+The full-suite results below describe the previous portfolio milestone. The personal bust update used the focused checks above.
 
 A clean `npm ci`, local hand regeneration, TypeScript check and Vite production build succeeded. The regenerated hand crops and clean production files matched the workspace output byte for byte. The full source JPEG, raw input folders, documentation and test fixtures stay outside `dist/`.
 
@@ -49,7 +78,7 @@ A clean `npm ci`, local hand regeneration, TypeScript check and Vite production 
 
 - [Entrance and portfolio tests](../tests/entrance.spec.ts) checked reveal, reverse scrolling, independent spotlights, both directional guides, both title placements, keyboard focus, switching profiles, direct links, document titles, the Index, contact links and the reserved cards. The browser checks recorded no application console errors, uncaught page errors, HTTP errors or unexpected remote resource requests.
 - [Wheel](../tests/wheel.spec.ts) and [touch](../tests/swipe.spec.ts) checks exercised native scrolling, rapid reversal, swipes and taps. Orientation checks included 844 × 390, 390 × 844 and 768 × 1024. The selected title and the end of a portfolio remained reachable across changes.
-- Reduced motion kept the still projections and navigation available. Both paths also worked with WebGL disabled and after graphics context loss. The [portrait adapter test](../tests/portrait-source.spec.ts) used a masked fresco crop as a nonpersonal input. Opaque and undecodable inputs returned the fallback study. Direct development requests to both private asset folders returned HTTP 403.
+- Reduced motion kept the still projections and navigation available. Both paths also worked with WebGL disabled and after graphics context loss. Direct development requests to both private asset folders returned HTTP 403.
 - Automated axe checks covered the opening, artwork dialog, shared Index, selector, Asrith’s title, portfolio Index and both profiles’ exhibitions, interests and contact sections. Five browser configurations and twelve states produced 60 scans with no reported WCAG 2.0 or 2.1 A/AA violations.
 - [Content tests](../tests/content.spec.ts) checked the approved fields, link rejection, empty states and a standalone card with all ten fields. A separate temporary copy used neutral test labels, local decorative images and a test PDF. The profile Index showed eight available sections. One populated card and two reserved slots worked in development and production at 1440, 390 and 320 px widths. Both modes downloaded a byte-identical PDF with the expected filename. These inputs are absent from the real profiles.
 - The [capture script](../scripts/capture.mjs) checks for blank screenshots and inspects the center of each fully visible reserved ornament. This caught a Chromium painting issue that a successful image decode alone missed.
@@ -63,5 +92,5 @@ The supplied [Asrith GitHub profile](https://github.com/EAsrithRaj) and [Sushant
 ## Remaining checks and content
 
 - Browser emulation covered phone layouts. A physical iOS and Android review and a manual screen reader pass would complement the automated checks before publication.
-- The original JPEG limits hand detail at large sizes. Only the derived hand crops have verified alpha masks. No personal likeness has been evaluated.
-- The next content milestone is a confirmed project and individual contribution for each developer, with approved previews and links. Add introductions, About copy, portraits, grouped technical skills, education, experience and public CVs as the developers supply them.
+- The original JPEG limits hand detail at large sizes. Only the derived hand crops have verified alpha masks. The developers can review the artistic likenesses against their reference sheets.
+- The next content milestone is a confirmed project and individual contribution for each developer, with approved previews and links. Add introductions, About copy, optional About photos, grouped technical skills, education, experience and public CVs as the developers supply them.

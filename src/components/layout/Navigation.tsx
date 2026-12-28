@@ -2,18 +2,19 @@ import type { Panel } from './ArchiveDialog'
 
 interface Props {
   reduced: boolean
+  hideUtilities?: boolean
   toggleMotion: () => void
   openPanel: (panel: Panel) => void
   onReset: () => void
 }
 
-export function Navigation({ reduced, toggleMotion, openPanel, onReset }: Props) {
+export function Navigation({ reduced, hideUtilities, toggleMotion, openPanel, onReset }: Props) {
   return (
     <header className="masthead">
       <button className="home" aria-label="Return to the opening" onClick={onReset}>
         <img src="/archive.svg" alt="" width="42" height="40" />
       </button>
-      <div className="utilities">
+      <div className="utilities" data-hidden={hideUtilities || undefined} inert={hideUtilities}>
         <button className="motion" aria-pressed={!reduced} onClick={toggleMotion}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
             {reduced ? <path d="M5 2.5v13l10-6.5z" fill="currentColor" /> :

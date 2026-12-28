@@ -60,7 +60,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ivory); outline
   height: 100vh;
   height: 100dvh;
   overflow: clip;
-  background: radial-gradient(ellipse 60% 51% at 50% 35%, #29231b 0%, #161412 38%, transparent 83%), var(--obsidian);
+  background: radial-gradient(ellipse 68% 60% at 50% 38%, #4d1018 0%, #2e080e 48%, #180306 100%), #180306;
 }
 .stage::after {
   content: '';
@@ -68,14 +68,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ivory); outline
   z-index: 5;
   inset: 0;
   background: url('../assets/surface/grain.webp') repeat;
-  opacity: .03;
+  opacity: .018;
   pointer-events: none;
 }
 @media (max-width: 640px) {
   :root { --edge: 6vw; --inset: clamp(16px, 3svh, 32px) }
 }
 .dust { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100% }
-.approach { height: 100svh }
+.approach { height: 180svh }
 [data-still] *, [data-still] *::before, [data-still] *::after {
   animation: none !important;
   transition: none !important;

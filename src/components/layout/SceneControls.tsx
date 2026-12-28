@@ -9,11 +9,13 @@ interface Props {
 }
 
 export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: Props) {
-  const label = step === 1 ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Explore portfolio' : 'Scroll to enter'
+  const isOpening = step === 1
+  const label = isOpening ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Explore portfolio' : 'Scroll to enter'
   const returnLabel = entered ? 'Choose another' : 'Back to developers'
   return (
     <>
-      <div role="img" className="step" aria-label={`Scene ${step} of 3`}>
+      <div role="img" className="step" aria-label={`Scene ${step} of 3`}
+        data-hidden={isOpening || undefined} aria-hidden={isOpening || undefined}>
         <span>0{step}</span>
         <span className="track"><span style={{ transform: `scaleX(${step / 3})` }} /></span>
         <span>03</span>
@@ -32,7 +34,8 @@ export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: 
           </svg>
         </button>
       ) : (
-        <button className="corner" onClick={onArtwork} aria-label="Artwork info" aria-haspopup="dialog">
+        <button className="corner" onClick={onArtwork} aria-label="Artwork info" aria-haspopup="dialog"
+          data-hidden={isOpening || undefined} inert={isOpening}>
           <span>Artwork info</span>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <circle cx="10" cy="10" r="8.8" stroke="currentColor"/>

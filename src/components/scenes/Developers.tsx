@@ -29,9 +29,9 @@ export function Developers({ onChoose, selected, prepared, active, interactive, 
   const highlight = selected?.id ?? (interactive ? hover ?? focus : null)
   return (
     <section className="developers" aria-labelledby="developer-title" data-highlight={highlight}
-      data-portrait={entered ? selected?.id : undefined} inert={!interactive}>
+      data-portrait={entered ? selected?.id : undefined} inert={!interactive && !entered} aria-hidden={!interactive}>
       <h2 id="developer-title" className="caption">Select a developer</h2>
-      <p className="sr-only">Marble busts of Sushanth and Asrith. Use the left or right arrow to change focus, then press Enter.</p>
+      <p className="sr-only">Portraits of Sushanth and Asrith. Use the left or right arrow to change focus, then press Enter.</p>
       <div className="arrival">
         <div className="travel">
           <div className="exhibition">
@@ -44,7 +44,7 @@ export function Developers({ onChoose, selected, prepared, active, interactive, 
                   selected={selected?.id ?? null} highlight={highlight} />
               </Suspense>}
             </div>
-            <div className="choices" onKeyDown={pointToProfile}>
+            <div className="choices" inert={!interactive} onKeyDown={pointToProfile}>
               {profiles.map(person => (
                 <button
                   className="profile" key={person.id} data-person={person.id} data-lit={highlight && highlight === person.id}

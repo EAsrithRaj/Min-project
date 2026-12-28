@@ -1,77 +1,61 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profiles } from '../../data'
 import type { ProfileId } from '../../data/profile'
-import type { Cloud, SampleJob } from './cloud'
-import { loadSurface, type Surface } from './surface'
-import { makeRenderer, type Lighting } from './renderer'
+import type { Cloud } from './cloud'
+import { createDitherEngine, type DitherState } from './dither-engine'
+import { getCachedSurface, type Surface } from './surface'
+import { loadPhoto, type PhotoCloud } from './photo'
 
-type Models = Partial<Record<ProfileId, Surface | null>>
-type Sample = { id: ProfileId; count: number; cloud: Cloud }
+type Source = Surface | PhotoCloud | null
+type Models = Partial<Record<ProfileId, Source>>
+type FallbackClouds = Partial<Record<ProfileId, Cloud>>
+
 const compact = '(max-width: 640px), (pointer: coarse) and (max-height: 540px)'
-const pointCount = () => matchMedia(compact).matches ? 26000 : 66000
+const isCompact = () => matchMedia(compact).matches
 
-function sample(job: SampleJob, progress: (fraction: number) => void, done: (cloud: Cloud) => void) {
-  let worker: Worker | undefined
-  let cancelled = false
-  async function local() {
-    worker?.terminate()
-    const { sculpt } = await import('./cloud')
-    if (!cancelled) done(sculpt(job, progress))
-  }
-  try {
-    worker = new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }: MessageEvent<number | Cloud>) => {
-      if (typeof data === 'number') progress(data)
-      else {
-        worker?.terminate()
-        done(data)
-      }
-    }
-    worker.onerror = event => { event.preventDefault(); void local() }
-    // Keep the original arrays attached to the static meshes for reverse travel.
-    worker.postMessage(job)
-  } catch {
-    void local()
-  }
-  return () => { cancelled = true; worker?.terminate() }
-}
-
-export default function Portraits({ active, selected, entered, still, highlight }: Lighting) {
+export default function Portraits({ active, selected, entered, still, highlight }: DitherState) {
   const group = useRef<HTMLDivElement>(null)
-  const renderer = useRef<ReturnType<typeof makeRenderer> | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const engine = useRef<ReturnType<typeof createDitherEngine>>(null)
   const requests = useRef(new Map<ProfileId, AbortController>())
   const [models, setModels] = useState<Models>({})
-  const [count, setCount] = useState(pointCount)
-  const [sampled, setSampled] = useState<Sample>()
-  const [progress, setProgress] = useState(0)
+  const [small, setSmall] = useState(isCompact)
+  const [fallback, setFallback] = useState(false)
+  const [fallbackClouds, setFallbackClouds] = useState<FallbackClouds>({})
+  const [profileCloud, setProfileCloud] = useState<{ id: ProfileId; cloud: Cloud }>()
   const portrait = selected && entered ? selected : null
-  const model = portrait ? models[portrait] : undefined
-  const cloud = sampled && sampled.id === selected && sampled.count === count ? sampled.cloud : undefined
 
   useLayoutEffect(() => {
-    const view = makeRenderer(group.current!)
-    renderer.current = view
+    const view = createDitherEngine(
+      canvasRef.current!,
+      group.current!,
+      () => setFallback(true),
+      () => setFallback(false),
+    )
+    engine.current = view
+    if (!view) setFallback(true)
     const media = matchMedia(compact)
-    const resize = () => setCount(pointCount())
+    const resize = () => setSmall(media.matches)
     media.addEventListener('change', resize)
     const pending = requests.current
     return () => {
       media.removeEventListener('change', resize)
       for (const request of pending.values()) request.abort()
       pending.clear()
-      view.dispose()
-      renderer.current = null
+      view?.dispose()
+      engine.current = null
     }
   }, [])
 
   useEffect(() => {
-    // A direct profile URL only needs one model. Fetch the other on return.
+    // Direct profile links need only one source. Fetch the sibling on return.
     const start = requestAnimationFrame(() => {
-      for (const { id, portrait } of profiles) {
-        if ((selected && id !== selected) || models[id] || requests.current.has(id)) continue
+      for (const { id, portrait: path } of profiles) {
+        if ((selected && id !== selected) || models[id] !== undefined || requests.current.has(id)) continue
         const request = new AbortController()
         requests.current.set(id, request)
-        loadSurface(portrait, request.signal).then(surface => {
+        const load = path.endsWith('.points') ? loadPhoto : getCachedSurface
+        load(path, request.signal).then(surface => {
           if (!request.signal.aborted) setModels(prev => ({ ...prev, [id]: surface }))
         }).catch(() => {
           if (!request.signal.aborted) setModels(prev => ({ ...prev, [id]: null }))
@@ -81,47 +65,79 @@ export default function Portraits({ active, selected, entered, still, highlight 
     return () => cancelAnimationFrame(start)
   }, [selected, models])
 
-  useEffect(() => {
-    if (!selected) setSampled(undefined)
-    if (!portrait || !model || cloud) return
-    let release = 0, frame = 0, target = .18
-    const start = performance.now()
-    // Keep the circumference and the number in sync, even on a cache hit.
-    function drawProgress(now: number) {
-      const shown = Math.min(target, Math.max(0, now - start) / 310)
-      setProgress(shown)
-      if (shown < 1) frame = requestAnimationFrame(drawProgress)
-    }
-    if (!still) frame = requestAnimationFrame(drawProgress)
-    const cancel = sample({ surface: model, count }, value => { target = .18 + value * .82 }, result => {
-      target = 1
-      release = window.setTimeout(() => setSampled({ id: portrait, count, cloud: result }), still ? 0 : 380)
-    })
-    return () => { cancel(); clearTimeout(release); cancelAnimationFrame(frame); setProgress(0) }
-  }, [selected, portrait, model, cloud, count, still])
-
   useLayoutEffect(() => {
-    renderer.current?.update({ active, selected, entered, still, highlight }, models, cloud)
-  }, [active, selected, entered, still, highlight, models, cloud])
+    const surfaces: Partial<Record<ProfileId, Surface | null>> = {}
+    for (const { id } of profiles) {
+      const m = models[id]
+      if (m === null) surfaces[id] = null
+      else if (m && !('diameters' in m)) surfaces[id] = m
+    }
+    engine.current?.update({ active, selected, entered, still, highlight }, surfaces, small)
+  }, [active, selected, entered, still, highlight, models, small])
+
+  // Lazy 2D halftone fallback: imported and sampled only when WebGL2 is unavailable or lost.
+  useEffect(() => {
+    if (!fallback || !active) return
+    let cancelled = false
+    Promise.all([import('./cloud'), import('./poster')]).then(([{ sculpt }, { paintCloud, paintPhoto }]) => {
+      if (cancelled || !group.current) return
+      const posters = group.current.querySelectorAll<HTMLCanvasElement>('.poster')
+      const targetProfile = portrait
+      const renderFallback = () => {
+        if (targetProfile) group.current!.dataset.render = models[targetProfile] === null ? 'unavailable' : 'settled'
+        else group.current!.dataset.render = 'gallery'
+        profiles.forEach(({ id }, i) => {
+          const poster = posters[i]
+          if (!poster) return
+          const src = models[id]
+          if (!src || (selected && selected !== id)) {
+            poster.width = 0
+            delete poster.dataset.paint
+            return
+          }
+          if ('diameters' in src) {
+            paintPhoto(poster, src, small)
+            return
+          }
+          if (targetProfile === id) {
+            let c = profileCloud?.id === id ? profileCloud.cloud : undefined
+            if (!c) {
+              c = sculpt({ surface: src, count: small ? 18000 : 32000, angle: id === 'asrith' ? 0.2 : -0.2, profile: true }, () => {})
+              if (!cancelled) setProfileCloud({ id, cloud: c })
+            }
+            paintCloud(poster, c, true)
+          } else {
+            let c = fallbackClouds[id]
+            if (!c) {
+              c = sculpt({ surface: src, count: small ? 11000 : 20000, angle: id === 'asrith' ? -0.195 : 0.195, profile: false }, () => {})
+              if (!cancelled) setFallbackClouds(prev => ({ ...prev, [id]: c }))
+            }
+            paintCloud(poster, c, false)
+          }
+        })
+      }
+      renderFallback()
+    })
+    return () => { cancelled = true }
+  }, [fallback, active, selected, portrait, models, small, fallbackClouds, profileCloud])
 
   return (
     <div className="portraits" ref={group} aria-hidden="true">
-      {profiles.map(person => (
-        <canvas className="poster" key={person.id} data-lit={highlight && highlight === person.id} />
-      ))}
-      <canvas className="sculptures" />
+      {profiles.map(({ id, portrait: path }) => {
+        const staticPhoto = !selected && path.endsWith('.points')
+        return <canvas key={id} className="poster" data-lit={staticPhoto ? undefined : highlight && highlight === id} />
+      })}
+      <canvas ref={canvasRef} className="sculptures" />
       {profiles.map(({ id }) => {
         if (selected && selected !== id) return null
         if (models[id] === null) return <span key={id} className="bust-error caption" data-person-id={id}>Portrait unavailable</span>
-        if (portrait !== id || cloud || still) return null
+        if (portrait !== id || models[id] !== undefined || still) return null
         return (
           <div key={id} className="assembly-ring" data-person-id={id}>
             <svg viewBox="0 0 100 100" fill="none">
-              <circle cx="50" cy="50" r="48" stroke="currentColor" strokeOpacity=".18" />
-              <circle cx="50" cy="50" r="48" pathLength="1" stroke="currentColor"
-                strokeDasharray="1" strokeDashoffset={1 - progress} transform="rotate(-90 50 50)" />
+              <circle cx="50" cy="50" r="48" stroke="currentColor" strokeOpacity=".22" />
             </svg>
-            <span className="caption">{Math.round(progress * 100)}%</span>
+            <span className="caption">Loading</span>
           </div>
         )
       })}

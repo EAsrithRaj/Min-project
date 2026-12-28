@@ -47,17 +47,32 @@ async function checkBounds(page: Page) {
 test('local opening, scroll recession, reveal and reverse', async ({ live: page }) => {
   await open(page)
   await checkBounds(page)
-  await expect(page.locator('.sculptures')).toHaveCount(0)
+  await expect(page.locator('.byline')).toHaveCount(0)
+  await expect(page.locator('.utilities')).toBeHidden()
+  await expect(page.locator('.step')).toBeHidden()
+  await expect(page.locator('.corner')).toBeHidden()
+  await expect(page.locator('.home')).toBeVisible()
+  await expect(page.locator('.advance')).toContainText(/scroll to explore/i)
   const hands = page.locator('.reaching .hand')
   expect(await hands.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalWidth))).toEqual([1650, 1662])
-  const wide = (await hands.first().boundingBox())!.width
-  await scroll(page, .42)
-  expect((await hands.first().boundingBox())!.width).toBeLessThan(wide * .8)
+  const startLeft = (await hands.first().boundingBox())!
+  const startRight = (await hands.last().boundingBox())!
+  await scroll(page, .16)
+  const movedLeft = (await hands.first().boundingBox())!
+  const movedRight = (await hands.last().boundingBox())!
+  expect(movedLeft.x).toBeLessThan(startLeft.x - 10)
+  expect(movedLeft.y).toBeGreaterThan(startLeft.y + 5)
+  expect(movedRight.x).toBeGreaterThan(startRight.x + 10)
+  await scroll(page, .45)
+  await expect(page.locator('.opening-morph')).toHaveAttribute('data-morph-ready', 'true')
   await scroll(page, 1)
   await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
+  await expect(page.locator('.utilities')).toBeVisible()
+  await expect(page.locator('.step')).toBeVisible()
+  await expect(page.locator('.corner')).toBeVisible()
   await expect(page.locator('.opening')).toBeHidden()
   await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
-  await expect(page.locator('.portraits')).toHaveAttribute('data-render', 'marble')
+  await expect(page.locator('.portraits')).toHaveAttribute('data-render', 'gallery')
   await expect(page.locator('.portraits')).not.toHaveAttribute('data-points')
   await expect(page.locator('.dust')).toHaveCount(0)
   const [left, right] = await page.locator('.profile').all()
@@ -65,7 +80,9 @@ test('local opening, scroll recession, reveal and reverse', async ({ live: page 
   await checkBounds(page)
   await scroll(page, 0)
   await expect(page.locator('#archive-title')).toBeVisible()
-  expect((await hands.first().boundingBox())!.width).toBeCloseTo(wide, 1)
+  await expect(page.locator('.utilities')).toBeHidden()
+  expect((await hands.first().boundingBox())!.width).toBeCloseTo(startLeft.width, 1)
+  expect((await hands.first().boundingBox())!.x).toBeCloseTo(startLeft.x, 1)
 })
 
 for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god', -1]] as const) {
@@ -95,7 +112,8 @@ for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god'
     await scroll(page, 2)
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.locator('.guide')).toBeHidden()
-    await expect(page.locator('.portraits')).toHaveAttribute('data-points', tap ? '26000' : '66000')
+    await expect(page.locator('.portraits')).toHaveAttribute('data-render', /assembling|settled/)
+    await expect(page.locator('.sculptures')).toHaveAttribute('data-ready', 'true')
     const title = (await page.locator('#chosen-name').boundingBox())!
     if (tap) expect(title.x + title.width / 2).toBeCloseTo(width / 2, 0)
     else expect((title.x + title.width / 2 - width / 2) * direction).toBeGreaterThan(width * .15)
@@ -120,6 +138,7 @@ async function audit(page: Page) {
 test('automatic WCAG checks across the entrance, dialogs and chosen title', async ({ live: page }) => {
   await open(page)
   await audit(page)
+  await scroll(page, 1)
   await page.getByRole('button', { name: 'Artwork info' }).click()
   await audit(page)
   await page.getByRole('button', { name: 'Close' }).click()
@@ -182,15 +201,15 @@ test('profile index offers only visible sections and sends keyboard focus there'
 test('motion preference disables GPU animation and partial scroll transforms', async ({ live: page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
-  await expect(page.getByRole('button', { name: 'Motion off' })).toHaveAttribute('aria-pressed', 'false')
   const hands = page.locator('.reaching')
   const start = (await hands.boundingBox())!
   await scroll(page, .32)
   expect((await hands.boundingBox())!.width).toBeCloseTo(start.width)
-  await page.locator('.advance').click()
+  await scroll(page, 1)
+  await expect(page.getByRole('button', { name: 'Motion off' })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
   await expect(page.locator('.sculptures[data-ready]')).toBeVisible()
-  await expect(page.locator('.portraits')).toHaveAttribute('data-render', 'marble')
+  await expect(page.locator('.portraits')).toHaveAttribute('data-render', 'gallery')
   await page.locator('[data-person=asrith]').click()
   await expect(page.locator('.guide .hand')).toHaveCSS('animation-name', 'none')
   // A visitor may pause anywhere, including where the static portrait
@@ -230,6 +249,8 @@ test('fallback keeps both profiles and both paths without WebGL', async ({ live:
   await open(page)
   await scroll(page, 1)
   await expect(page.locator('.sculptures')).toBeHidden()
+  await expect.poll(async () => Number(await page.locator('.poster').nth(1).getAttribute('data-paint')))
+    .toBeGreaterThan(9000)
   await expect.poll(() => page.locator('.poster').evaluateAll(canvases => canvases.every(node => {
     const canvas = node as HTMLCanvasElement
     const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
@@ -277,6 +298,7 @@ test('keyboard progression, focused spotlights, exit and replay', async ({ live:
 
 test('artwork attribution, dismiss, index and reverse scroll', async ({ live: page }) => {
   await open(page)
+  await scroll(page, 1)
   await page.getByRole('button', { name: 'Artwork info' }).click()
   await expect(page.getByRole('dialog')).toContainText('Public domain')
   await expect(page.getByRole('dialog')).toContainText('Michelangelo')

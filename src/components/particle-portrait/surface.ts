@@ -1,6 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix3, Vector3, type Mesh } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { Box3, Matrix3, Vector3, type Mesh } from 'three'
 
 export interface Surface {
   position: Float32Array
@@ -10,14 +8,29 @@ export interface Surface {
   index: Uint32Array
 }
 
-export function geometryOf(surface: Surface) {
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(surface.position, 3))
-  geometry.setAttribute('normal', new BufferAttribute(surface.normal, 3))
-  geometry.setAttribute('color', new BufferAttribute(surface.color, 3))
-  geometry.setAttribute('density', new BufferAttribute(surface.density, 1))
-  geometry.setIndex(new BufferAttribute(surface.index, 1))
-  return geometry
+const surfaceCache = new Map<string, Promise<Surface>>()
+
+/** Share decoded GLB geometry across the opening morph, chooser and profiles so each model downloads once. */
+export function getCachedSurface(path: string, signal?: AbortSignal): Promise<Surface> {
+  let pending = surfaceCache.get(path)
+  if (!pending) {
+    // Pass an internal controller so one caller's abort doesn't cancel a shared preload.
+    pending = loadSurface(path, new AbortController().signal).catch(err => {
+      surfaceCache.delete(path)
+      throw err
+    })
+    surfaceCache.set(path, pending)
+  }
+  if (!signal) return pending
+  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+  return new Promise<Surface>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    pending!.then(
+      value => { signal.removeEventListener('abort', onAbort); resolve(value) },
+      err => { signal.removeEventListener('abort', onAbort); reject(err) },
+    )
+  })
 }
 
 /** Expand quantized, indexed GLB parts into one shared Y-up surface. Applying
@@ -25,8 +38,14 @@ export function geometryOf(surface: Surface) {
 export async function loadSurface(path: string, signal: AbortSignal): Promise<Surface> {
   const response = await fetch(path, { signal })
   if (!response.ok) throw new Error('Sculpture unavailable')
+  const [buffer, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    response.arrayBuffer(),
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js'),
+  ])
+  signal.throwIfAborted()
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
+  const { scene } = await loader.parseAsync(buffer, '')
   scene.updateMatrixWorld(true)
   const parts: Mesh[] = []
   let vertices = 0, indices = 0
@@ -41,6 +60,11 @@ export async function loadSurface(path: string, signal: AbortSignal): Promise<Su
   try {
     signal.throwIfAborted()
     if (!indices) throw new Error('Empty sculpture')
+    // Map both metre-scale and unit-scale sculptures to a two-unit height.
+    const bounds = new Box3().setFromObject(scene, true)
+    const scale = 2 / (bounds.max.y - bounds.min.y)
+    if (!Number.isFinite(scale)) throw new Error('Invalid sculpture height')
+    const centerY = (bounds.max.y + bounds.min.y) / 2
     const position = new Float32Array(vertices * 3)
     const normal = new Float32Array(vertices * 3)
     const color = new Float32Array(vertices * 3)
@@ -55,7 +79,9 @@ export async function loadSurface(path: string, signal: AbortSignal): Promise<Su
       const count = a.position.count
       for (let i = 0; i < count; i++) {
         const start = (offset + i) * 3
-        v.fromBufferAttribute(a.position, i).applyMatrix4(matrixWorld).toArray(position, start)
+        v.fromBufferAttribute(a.position, i).applyMatrix4(matrixWorld)
+        v.y -= centerY
+        v.multiplyScalar(scale).toArray(position, start)
         v.fromBufferAttribute(a.normal, i).applyNormalMatrix(transform).toArray(normal, start)
         if (a.color) v.fromBufferAttribute(a.color, i).toArray(color, start)
         else color.fill(1, start, start + 3)

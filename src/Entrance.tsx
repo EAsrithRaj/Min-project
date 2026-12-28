@@ -6,6 +6,7 @@ import { ArchiveDialog, type Destination, type Panel } from './components/layout
 import { SceneControls } from './components/layout/SceneControls'
 import { Atmosphere } from './components/scenes/Atmosphere'
 import { Opening } from './components/scenes/Opening'
+import { OpeningMorph, type MorphHandle } from './components/scenes/OpeningMorph'
 import { Developers } from './components/scenes/Developers'
 import { Guide } from './components/transitions/Guide'
 import { TitlePlate } from './components/transitions/TitlePlate'
@@ -25,12 +26,22 @@ export function Entrance() {
   const distance = useRef<HTMLDivElement>(null)
   const passage = useRef<HTMLDivElement>(null)
   const focusAfterScroll = useRef<string | null>(null)
+  const morphRef = useRef<MorphHandle | null>(null)
+  const [morphOk, setMorphOk] = useState(true)
   const [selected, setSelected] = useState<Profile | null>(linkedProfile)
   const [panel, setPanel] = useState<Panel | null>(null)
   const systemReduced = useReducedMotion()
   const [override, setOverride] = useState<boolean | null>(null)
   const reduced = override ?? systemReduced
   const clear = useCallback(() => setSelected(null), [])
+  const setMorphHandle = useCallback((handle: MorphHandle | null) => {
+    morphRef.current = handle
+    if (handle && distance.current) {
+      const p = Math.min(Math.max(0, window.scrollY) / Math.max(1, distance.current.offsetHeight), 1)
+      handle.setProgress(p)
+    }
+  }, [])
+  const handleMorphSupport = useCallback((ok: boolean) => setMorphOk(ok), [])
   // A shared profile URL opens at the name. The ordinary URL still starts
   // with the fresco and both paths still support reverse scrolling.
   useLayoutEffect(() => {
@@ -47,7 +58,7 @@ export function Entrance() {
     if (url.href !== location.href) history.replaceState(history.state, '', url)
   }, [selected])
 
-  const { phase, prepared, entered, onScreen } = useEntranceMotion(root, selected, reduced, clear)
+  const { phase, prepared, entered, onScreen } = useEntranceMotion(root, selected, reduced, clear, morphRef, morphOk)
   const choosing = phase === 'developers'
   const step = selected ? 3 : choosing ? 2 : 1
 
@@ -123,9 +134,10 @@ export function Entrance() {
     <main className="sequence" ref={root} data-still={reduced || undefined} data-selected={selected?.id}>
       <div className="entrance-track">
         <div className="stage" data-phase={phase}>
-          <Navigation reduced={reduced} toggleMotion={() => setOverride(!reduced)} openPanel={setPanel}
+          <Navigation reduced={reduced} hideUtilities={step === 1} toggleMotion={() => setOverride(!reduced)} openPanel={setPanel}
             onReset={() => navigate('opening')} />
           <Opening />
+          <OpeningMorph active={!selected} reduced={reduced} onHandle={setMorphHandle} onSupportChange={handleMorphSupport} />
           <Developers onChoose={navigate} selected={selected} prepared={prepared} active={onScreen && phase !== 'opening' && !panel}
             still={reduced} entered={entered} interactive={choosing && !selected} />
           {selected && <>
