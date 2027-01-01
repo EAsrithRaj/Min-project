@@ -1,4 +1,5 @@
 import { galleryHeight, portraitCenter, portraitHeight, type Cloud } from './cloud'
+import { GALLERY_FRAME, type BustProfileConfig } from './bust-config'
 import type { PhotoCloud } from './photo'
 
 const order = (x: number, y: number) => 2 * ((x ^ y) & 1) + (y & 1)
@@ -8,7 +9,7 @@ function smooth(min: number, max: number, x: number) {
 }
 
 // A static version of the same registered print when WebGL is unavailable.
-export function paintCloud(canvas: HTMLCanvasElement, cloud: Cloud, profile: boolean) {
+export function paintCloud(canvas: HTMLCanvasElement, cloud: Cloud, profile: boolean, config?: BustProfileConfig) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const size = Math.min(1536, Math.round(canvas.clientHeight * (profile ? 2.85 : 2)))
@@ -16,8 +17,8 @@ export function paintCloud(canvas: HTMLCanvasElement, cloud: Cloud, profile: boo
   const key = String(positions.length / 3)
   if (!size || (canvas.dataset.paint === key && canvas.width === size)) return
   canvas.width = canvas.height = size
-  const span = profile ? portraitHeight : galleryHeight
-  const center = profile ? portraitCenter : 0
+  const span = profile ? config?.profileSpan ?? portraitHeight : config ? GALLERY_FRAME.span : galleryHeight
+  const center = profile ? config?.profileCenter ?? portraitCenter : config ? GALLERY_FRAME.center : 0
   const unit = size / span
   ctx.fillStyle = '#ffe7c4'
   for (let i = 0, j = 0; i < positions.length; i += 3, j += 2) {

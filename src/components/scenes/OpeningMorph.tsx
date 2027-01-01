@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profiles } from '../../data'
 import { createMorphEngine, type MorphSceneLayout } from '../particle-portrait/morph-engine'
 import { getCachedSurface } from '../particle-portrait/surface'
@@ -13,7 +13,6 @@ interface Props {
   reduced: boolean
   onHandle: (handle: MorphHandle | null) => void
   onReadyChange?: (ready: boolean) => void
-  onSupportChange?: (supported: boolean) => void
 }
 
 /**
@@ -59,11 +58,10 @@ function measureMorphLayout(stage: HTMLElement): MorphSceneLayout | null {
   }
 }
 
-export function OpeningMorph({ active, reduced, onHandle, onReadyChange, onSupportChange }: Props) {
+export function OpeningMorph({ active, reduced, onHandle, onReadyChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<ReturnType<typeof createMorphEngine>>(null)
-  const activeRef = useRef(active)
-  activeRef.current = active
+  const [revision, restore] = useState(0)
 
   useLayoutEffect(() => {
     if (reduced || !active || !canvasRef.current) {
@@ -74,27 +72,40 @@ export function OpeningMorph({ active, reduced, onHandle, onReadyChange, onSuppo
     const stage = canvasRef.current.closest<HTMLElement>('.stage')
     if (!stage) return
 
-    const engine = createMorphEngine(canvasRef.current)
+    const canvas = canvasRef.current
+    const engine = createMorphEngine(canvas)
     engineRef.current = engine
     if (!engine) {
       onHandle(null)
       onReadyChange?.(false)
-      onSupportChange?.(false)
       return
     }
-    onSupportChange?.(true)
+    const lost = (event: Event) => {
+      event.preventDefault()
+      onHandle(null)
+      engineRef.current = null
+      engine.dispose()
+      onReadyChange?.(false)
+    }
+    const restored = () => restore(value => value + 1)
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restored)
+    engine.handsReady.then(() => {
+      if (engineRef.current === engine) measure()
+    }).catch(() => {
+      if (engineRef.current === engine) onReadyChange?.(false)
+    })
 
     const measure = () => {
-      if (!stage) return
-      const l = measureMorphLayout(stage)
-      if (l) engine.setLayout(l)
+      const layout = measureMorphLayout(stage)
+      if (layout) engine.setLayout(layout)
+      onReadyChange?.(engine.isReady())
     }
     measure()
 
     const handle: MorphHandle = {
       setProgress(p: number) {
         engine.render(p)
-        onReadyChange?.(engine.isReady())
       },
       measure,
     }
@@ -102,15 +113,18 @@ export function OpeningMorph({ active, reduced, onHandle, onReadyChange, onSuppo
 
     const resize = new ResizeObserver(measure)
     resize.observe(stage)
+    for (const image of stage.querySelectorAll('.reaching .hand')) resize.observe(image)
 
     return () => {
       resize.disconnect()
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restored)
       onHandle(null)
       onReadyChange?.(false)
       engine.dispose()
       engineRef.current = null
     }
-  }, [active, reduced, onHandle, onReadyChange, onSupportChange])
+  }, [active, reduced, onHandle, onReadyChange, revision])
 
   // Load both GLBs lazily into the shared surface cache once the opening is painted (skipped on direct ?profile= loads).
   useEffect(() => {
@@ -132,7 +146,7 @@ export function OpeningMorph({ active, reduced, onHandle, onReadyChange, onSuppo
     })
 
     return () => controller.abort()
-  }, [active, reduced, onReadyChange])
+  }, [active, reduced, onReadyChange, revision])
 
   if (reduced || !active) return null
 

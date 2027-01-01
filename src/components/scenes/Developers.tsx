@@ -1,11 +1,13 @@
 import { lazy, Suspense, useState, type KeyboardEvent } from 'react'
 import { profiles } from '../../data'
 import type { Profile, ProfileId } from '../../data/profile'
+import type { PortraitTravel } from '../particle-portrait/dither-engine'
 import './developers.css'
 
 const Portraits = lazy(() => import('../particle-portrait/Portraits'))
 
 interface DevelopersProps {
+  travel: PortraitTravel
   onChoose: (choice: Profile) => void
   selected: Profile | null
   prepared: boolean
@@ -23,7 +25,7 @@ function pointToProfile(event: KeyboardEvent<HTMLDivElement>) {
   buttons[event.key === 'ArrowLeft' ? 0 : 1].focus({ preventScroll: true })
 }
 
-export function Developers({ onChoose, selected, prepared, active, interactive, entered, still }: DevelopersProps) {
+export function Developers({ travel, onChoose, selected, prepared, active, interactive, entered, still }: DevelopersProps) {
   const [hover, setHover] = useState<ProfileId | null>(null)
   const [focus, setFocus] = useState<ProfileId | null>(null)
   const highlight = selected?.id ?? (interactive ? hover ?? focus : null)
@@ -40,7 +42,7 @@ export function Developers({ onChoose, selected, prepared, active, interactive, 
                 {profiles.map(({ id }) => <div key={id} className="light" data-lit={highlight && highlight === id} />)}
               </div>
               {prepared && <Suspense fallback={null}>
-                <Portraits active={active} still={still} entered={entered}
+                <Portraits travel={travel} active={active} still={still} entered={entered}
                   selected={selected?.id ?? null} highlight={highlight} />
               </Suspense>}
             </div>

@@ -1,3 +1,5 @@
+import type { BustProfileConfig } from './bust-config'
+import { GALLERY_FRAME } from './bust-config'
 import type { Surface } from './surface'
 
 export interface Cloud {
@@ -12,6 +14,7 @@ export interface SampleJob {
   count: number
   angle: number
   profile: boolean
+  config?: BustProfileConfig
 }
 
 export const galleryHeight = 2.15
@@ -21,12 +24,13 @@ export const portraitCenter = .338
 // Project a regular print screen onto the actual triangles. A depth test keeps
 // the front hit at each cell, including the rims of the spectacles. Preserve
 // world depth and interpolated normals for motion and relighting in the GPU.
-export function sculpt({ surface, count, angle, profile }: SampleJob, progress: (fraction: number) => void): Cloud {
+export function sculpt({ surface, count, angle, profile, config }: SampleJob, progress: (fraction: number) => void): Cloud {
   const { position, normal, index, color } = surface
   const sin = Math.sin(angle), cos = Math.cos(angle)
-  const span = profile ? portraitHeight : galleryHeight
-  const center = profile ? portraitCenter : 0
-  const spacing = Math.sqrt((profile ? .91 : 1.58) / count)
+  const span = profile ? config?.profileSpan ?? portraitHeight : config ? GALLERY_FRAME.span : galleryHeight
+  const center = profile ? config?.profileCenter ?? portraitCenter : config ? GALLERY_FRAME.center : 0
+  const spacing = Math.sqrt((profile && !config ? .91 : 1.58) / count)
+  const pivotX = config?.pivot[0] ?? 0, pivotZ = config?.pivot[2] ?? .12
   const rows = Math.ceil(span / spacing), cols = Math.ceil(1.76 / spacing)
   const size = rows * cols
   const depth = new Float32Array(size).fill(-Infinity)
@@ -35,7 +39,7 @@ export function sculpt({ surface, count, angle, profile }: SampleJob, progress: 
   const vertices = position.length / 3
   const x = new Float32Array(vertices), y = new Float32Array(vertices), z = new Float32Array(vertices)
   for (let i = 0, j = 0; i < vertices; ++i, j += 3) {
-    x[i] = (cos * position[j] + sin * (position[j + 2] - .12)) / spacing + cols / 2
+    x[i] = (pivotX + cos * (position[j] - pivotX) + sin * (position[j + 2] - pivotZ)) / spacing + cols / 2
     y[i] = (position[j + 1] - center) / spacing + rows / 2
     z[i] = cos * position[j + 2] - sin * position[j]
   }

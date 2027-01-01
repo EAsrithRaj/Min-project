@@ -26,6 +26,13 @@ export interface DitherState {
   still: boolean
 }
 
+/** The scroll playhead owns the turn until the individual portrait takes over. */
+export interface PortraitTravel {
+  progress: number
+  scale: number
+  draw?: () => void
+}
+
 export type DitherSources = Partial<Record<ProfileId, Surface | null>>
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -33,7 +40,12 @@ const smoothstep = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
-const easeOut = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3)
+// Exact critically damped solution, including on slow frames.
+function spring(x: number, v: number, target: number, w: number, dt: number) {
+  const k = v + w * (x - target)
+  const decay = Math.exp(-w * dt)
+  return [target + (x - target + k * dt) * decay, (v - w * k * dt) * decay]
+}
 const hex = (h: string): Vec3 => [
   parseInt(h.slice(1, 3), 16) / 255,
   parseInt(h.slice(3, 5), 16) / 255,
@@ -115,6 +127,7 @@ const FILL = normalize(DITHER_TUNING.fill)
 export function createDitherEngine(
   canvas: HTMLCanvasElement,
   root: HTMLDivElement,
+  travel: PortraitTravel,
   onLost: () => void,
   onRestored?: () => void,
 ) {
@@ -127,7 +140,7 @@ export function createDitherEngine(
   })
   if (!gl) return null
 
-  const parallel = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null
+  let parallel: { COMPLETION_STATUS_KHR: number } | null
   let lost = false
   let ready = false
   let disposed = false
@@ -143,7 +156,8 @@ export function createDitherEngine(
   let sources: DitherSources = {}
   let small = false
   let vw = 0, vh = 0, dpr = 1, cellPx = 1
-  let colW = 0, colCells = 0, rowsCells = 0
+  let colW = 0, colCells = 0, rowsCells = 0, aspect = 1
+  let visible = true
 
   // Animation & interaction state (used strictly in interactive profile mode)
   let raf = 0
@@ -154,13 +168,17 @@ export function createDitherEngine(
   let intro = 0
   let yaw = 0, yawV = 0
   let pitch = 0, pitchV = 0
-  let follow = 0
+  let wakeUntil = 0
+  let quietSince = 0
+  let idleTimer = 0
   let lightDx = 0, lightDy = 0
   let shadowKey = ''
+  let litKey = ''
   let lastGalleryKey = ''
-  const ptr = { x: 0, y: 0, ax: 0, ay: 0, has: false, lastMove: -99, dirty: false }
+  const ptr = { x: 0, y: 0, ax: 0, ay: 0, time: 0, sampleTime: 0, has: false, dirty: false }
 
   const isProfile = () => !!state.selected && state.entered
+  const canDraw = () => !disposed && !lost && state.active && visible && !document.hidden
 
   function compileProgram(name: string, vsSrc: string, fsSrc: string): Prog {
     const sh = (type: number, src: string) => {
@@ -179,6 +197,8 @@ export function createDitherEngine(
   }
 
   function initGL() {
+    // Restored contexts have no enabled extensions, even on the same canvas.
+    parallel = gl!.getExtension('KHR_parallel_shader_compile')
     progs = {
       shadow: compileProgram('shadow', SHADOW_VERT, SHADOW_FRAG),
       mesh: compileProgram('mesh', MESH_VERT, MESH_FRAG),
@@ -188,13 +208,15 @@ export function createDitherEngine(
     emptyVao = gl!.createVertexArray()
     ready = false
     shadowKey = ''
+    litKey = ''
     lastGalleryKey = ''
   }
 
   function pollPrograms(): boolean {
     if (!progs) return false
     const all = Object.values(progs)
-    if (parallel && !all.every(pr => gl!.getProgramParameter(pr.p, parallel.COMPLETION_STATUS_KHR))) {
+    const status = parallel?.COMPLETION_STATUS_KHR
+    if (status && !all.every(pr => gl!.getProgramParameter(pr.p, status))) {
       return false
     }
     for (const pr of all) {
@@ -302,30 +324,33 @@ export function createDitherEngine(
   }
 
   function allocTargets(): boolean {
-    const rect = canvas.getBoundingClientRect()
-    const w = Math.round(rect.width)
-    const h = Math.round(rect.height)
+    // Size once at the destination resolution. GSAP scales the parent during
+    // travel, so a transformed bounding rect is not a stable camera aperture.
+    const cols = state.selected ? 1 : 2
+    const scale = state.selected ? travel.scale : 1
+    const w = canvas.clientWidth * scale
+    const h = canvas.clientHeight * scale
     if (!w || !h) return false
+    aspect = w / (cols * h)
+    if (vw !== w || vh !== h) ptr.has = ptr.dirty = false
     vw = w
     vh = h
-    const profile = isProfile()
-    dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
-    // Keep halftone dots crisp across both 1x desktop displays and 2x-3x mobile screens.
-    const W = Math.round(vw * dpr)
-    const H = Math.round(vh * dpr)
+    dpr = clamp(window.devicePixelRatio || 1, 1, 2)
+    cellPx = Math.round(dpr)
+    // Integral, equal columns and whole Bayer cells even at fractional zoom.
+    const grid = Math.min(dpr / cellPx, (small ? 540 : 1050) / h, 1500 * cols / w)
+    colCells = Math.max(1, Math.round(w * grid / cols))
+    rowsCells = Math.max(1, Math.round(h * grid))
+    colW = colCells * cellPx
+    const W = colW * cols
+    const H = rowsCells * cellPx
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W
       canvas.height = H
+      lastGalleryKey = litKey = ''
     }
-    const cols = profile ? 1 : 2
-    // Keep fine detail on compact mobile screens (where busts are smaller in CSS px)
-    // while preserving crisp 2x lithographic grain on desktop Retina displays.
-    cellPx = Math.max(1, Math.round(dpr * (small ? 0.5 : 1.0)))
-    colW = Math.floor(W / cols)
-    colCells = Math.max(1, Math.ceil(colW / cellPx))
-    rowsCells = Math.max(1, Math.ceil(H / cellPx))
 
-    ensureShadow(small ? 1024 : 2048)
+    ensureShadow(small ? 768 : 1280)
 
     if (!scene || scene.w !== colCells || scene.h !== rowsCells) {
       if (scene) {
@@ -356,10 +381,11 @@ export function createDitherEngine(
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.DEPTH_ATTACHMENT, gl!.TEXTURE_2D, depth, 0)
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, null)
       scene = { fbo, color, depth, w: colCells, h: rowsCells }
+      litKey = ''
     }
 
-    const tw = Math.max(8, Math.ceil(vw / 4))
-    const th = Math.max(8, Math.ceil(vh / 4))
+    const tw = state.selected ? Math.max(8, Math.ceil(vw / 4)) : 1
+    const th = state.selected ? Math.max(8, Math.ceil(vh / 4)) : 1
     if (!trail || trail.w !== tw || trail.h !== th) {
       if (trail) {
         for (const f of trail.fbo) gl!.deleteFramebuffer(f)
@@ -418,9 +444,9 @@ export function createDitherEngine(
     const mesh = uploadMesh(surface)
     const { shadow: pShadow, mesh: pMesh, trail: pTrail, comp: pComp } = progs
 
-    const span = profile ? cfg.profileSpan : GALLERY_FRAME.span
-    const centerY = profile ? cfg.profileCenter : GALLERY_FRAME.center
-    const aspect = colCells / rowsCells
+    const turn = profile ? 1 : state.selected ? travel.progress : 0
+    const span = GALLERY_FRAME.span + (cfg.profileSpan - GALLERY_FRAME.span) * turn
+    const centerY = GALLERY_FRAME.center + (cfg.profileCenter - GALLERY_FRAME.center) * turn
     const dist = span / (2 * Math.tan(DITHER_TUNING.fov / 2))
     const near = Math.max(0.2, dist - 2.2)
     const far = dist + 2.2
@@ -430,16 +456,16 @@ export function createDitherEngine(
     const az = DITHER_TUNING.lightAz + lDx * DITHER_TUNING.lightFollow
     const el = DITHER_TUNING.lightEl - lDy * DITHER_TUNING.lightFollow * 0.35
     const key: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]
-    const sCenter: Vec3 = profile ? [0, cfg.profileCenter, 0] : [0, 0, 0]
-    const sExtent = profile ? 0.96 : 1.18
+    const sCenter: Vec3 = [0, 0, 0]
+    const sExtent = 1.18
     const eye: Vec3 = [sCenter[0] + key[0] * 3.5, sCenter[1] + key[1] * 3.5, sCenter[2] + key[2] * 3.5]
     const lightVP = mul(ortho(-sExtent, sExtent, -sExtent, sExtent, 1.2, 6.2), lookAt(eye, sCenter))
 
-    const baseYaw = profile ? cfg.profileYaw : cfg.galleryYaw
+    const baseYaw = cfg.galleryYaw + (cfg.profileYaw - cfg.galleryYaw) * turn
     const headYaw = interactive ? curYaw : 0
     const bodyYaw = headYaw * cfg.bodyFollow
     const headPitch = interactive ? curPitch : 0
-    const bodyPitch = headPitch * 0.25
+    const bodyPitch = headPitch * cfg.bodyFollow
 
     const setDeform = (pr: Prog) => {
       gl!.uniform1f(pr.u.uBaseYaw, baseYaw)
@@ -448,7 +474,7 @@ export function createDitherEngine(
       gl!.uniform1f(pr.u.uHeadPitch, headPitch)
       gl!.uniform1f(pr.u.uBodyPitch, bodyPitch)
       gl!.uniform2f(pr.u.uNeck, cfg.neck[0], cfg.neck[1])
-      gl!.uniform2f(pr.u.uNod, cfg.nod[0], cfg.nod[1])
+      gl!.uniform3fv(pr.u.uPivot, cfg.pivot)
     }
 
     // 1 — shadow map (skip re-rendering in profile mode when pose & light haven't moved)
@@ -472,41 +498,46 @@ export function createDitherEngine(
       shadowKey = profile ? poseKey : ''
     }
 
-    // 2 — lit sculpture into dither-cell color + 24-bit depth texture
-    gl!.bindFramebuffer(gl!.FRAMEBUFFER, scene.fbo)
-    gl!.viewport(0, 0, scene.w, scene.h)
-    gl!.enable(gl!.DEPTH_TEST)
-    gl!.depthFunc(gl!.LEQUAL)
-    gl!.disable(gl!.BLEND)
-    gl!.disable(gl!.CULL_FACE)
-    gl!.clearColor(0, 0, 0, 0)
-    gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT)
-    gl!.useProgram(pMesh.p)
-    setDeform(pMesh)
-    gl!.uniformMatrix4fv(pMesh.u.uViewProj, false, viewProj)
-    gl!.uniformMatrix4fv(pMesh.u.uLightVP, false, lightVP)
-    gl!.uniform3fv(pMesh.u.uKey, key)
-    gl!.uniform3fv(pMesh.u.uRim, RIM)
-    gl!.uniform3fv(pMesh.u.uFill, FILL)
-    gl!.uniform3fv(pMesh.u.uCam, cam)
-    gl!.uniform1f(pMesh.u.uShadowTexel, 1 / shadow.size)
-    gl!.uniform1f(pMesh.u.uExposure, cfg.exposure)
-    gl!.uniform1f(pMesh.u.uGamma, DITHER_TUNING.gamma)
-    gl!.uniform1f(pMesh.u.uRimAmt, DITHER_TUNING.rimAmt)
-    gl!.uniform1f(pMesh.u.uSheen, DITHER_TUNING.sheen)
-    gl!.uniform1f(pMesh.u.uColorStrength, cfg.colorStrength)
-    gl!.uniform1f(pMesh.u.uHemMode, profile ? 1 : 0)
-    gl!.uniform2f(pMesh.u.uHemRange, centerY - span * 0.485, centerY - span * 0.25)
-    gl!.activeTexture(gl!.TEXTURE0)
-    gl!.bindTexture(gl!.TEXTURE_2D, shadow.tex)
-    gl!.uniform1i(pMesh.u.uShadow, 0)
-    gl!.bindVertexArray(mesh.vao)
-    gl!.drawElements(gl!.TRIANGLES, mesh.count, gl!.UNSIGNED_INT, 0)
-    gl!.bindVertexArray(null)
-    gl!.disable(gl!.DEPTH_TEST)
+    // Keep the resolved stone image when only the wake is dissipating.
+    if (!profile || poseKey !== litKey) {
+      // 2 — lit sculpture into dither-cell color + 24-bit depth texture
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, scene.fbo)
+      gl!.viewport(0, 0, scene.w, scene.h)
+      gl!.enable(gl!.DEPTH_TEST)
+      gl!.depthFunc(gl!.LEQUAL)
+      gl!.disable(gl!.BLEND)
+      gl!.disable(gl!.CULL_FACE)
+      gl!.clearColor(0, 0, 0, 0)
+      gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT)
+      gl!.useProgram(pMesh.p)
+      setDeform(pMesh)
+      gl!.uniformMatrix4fv(pMesh.u.uViewProj, false, viewProj)
+      gl!.uniformMatrix4fv(pMesh.u.uLightVP, false, lightVP)
+      gl!.uniform3fv(pMesh.u.uKey, key)
+      gl!.uniform3fv(pMesh.u.uRim, RIM)
+      gl!.uniform3fv(pMesh.u.uFill, FILL)
+      gl!.uniform3fv(pMesh.u.uCam, cam)
+      gl!.uniform1f(pMesh.u.uShadowTexel, 1 / shadow.size)
+      gl!.uniform1f(pMesh.u.uExposure, cfg.exposure)
+      gl!.uniform1f(pMesh.u.uGamma, DITHER_TUNING.gamma)
+      gl!.uniform1f(pMesh.u.uRimAmt, DITHER_TUNING.rimAmt)
+      gl!.uniform1f(pMesh.u.uSheen, DITHER_TUNING.sheen)
+      gl!.uniform1f(pMesh.u.uColorStrength, cfg.colorStrength)
+      gl!.uniform1f(pMesh.u.uHemMode, turn)
+      gl!.uniform2f(pMesh.u.uHemRange, -0.885, -0.61)
+      gl!.uniform2f(pMesh.u.uRightEdge, cfg.rightEdge?.[0] ?? 2, cfg.rightEdge?.[1] ?? 3)
+      gl!.activeTexture(gl!.TEXTURE0)
+      gl!.bindTexture(gl!.TEXTURE_2D, shadow.tex)
+      gl!.uniform1i(pMesh.u.uShadow, 0)
+      gl!.bindVertexArray(mesh.vao)
+      gl!.drawElements(gl!.TRIANGLES, mesh.count, gl!.UNSIGNED_INT, 0)
+      gl!.bindVertexArray(null)
+      gl!.disable(gl!.DEPTH_TEST)
+      litKey = profile ? poseKey : ''
+    }
 
     // 3 — ping-pong wake field (interactive profile mode only)
-    if (interactive) {
+    if (interactive && (ptr.dirty || wakeUntil > 0)) {
       const kx = trail.w / vw
       const ky = trail.h / vh
       let strength = 0
@@ -515,14 +546,19 @@ export function createDitherEngine(
         const mx = ptr.x - ptr.ax
         const my = ptr.y - ptr.ay
         const dMove = Math.hypot(mx, my)
-        const speed = dMove / dt
-        strength = smoothstep(DITHER_TUNING.minSpeed, DITHER_TUNING.fullSpeed, speed) * 0.92
+        const elapsed = clamp((ptr.time - ptr.sampleTime) / 1000, 1 / 240, 0.10)
+        const speed = dMove / elapsed
+        const intensity = smoothstep(DITHER_TUNING.minSpeed, DITHER_TUNING.fullSpeed, speed)
+        // Normalize deposition by stroke length so a high-refresh screen
+        // does not saturate the trail after several slow samples.
+        strength = Math.sqrt(intensity) * (1 - Math.exp(-dMove / 7))
+        if (strength > 0.002) wakeUntil = clock + DITHER_TUNING.wakeHalfLife * 5
         if (dMove > 0.01) {
           dirX = mx / dMove
           dirY = -my / dMove
         }
       }
-      const radius = DITHER_TUNING.wakeRadius * (0.85 + 0.4 * strength) * kx
+      const radius = Math.min(DITHER_TUNING.wakeRadius, vh * 0.09) * (0.8 + 0.45 * strength) * kx
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, trail.fbo[1 - trail.ping])
       gl!.viewport(0, 0, trail.w, trail.h)
       gl!.useProgram(pTrail.p)
@@ -533,20 +569,23 @@ export function createDitherEngine(
       gl!.uniform2f(pTrail.u.uB, ptr.x * kx, (vh - ptr.y) * ky)
       gl!.uniform1f(pTrail.u.uRadius, Math.max(1, radius))
       gl!.uniform1f(pTrail.u.uStrength, strength)
-      gl!.uniform1f(pTrail.u.uDecay, Math.pow(0.5, dt / DITHER_TUNING.wakeHalfLife))
+      if (clock >= wakeUntil) wakeUntil = 0
+      gl!.uniform1f(pTrail.u.uStep, dt)
+      gl!.uniform1f(pTrail.u.uDecay, wakeUntil ? Math.pow(0.5, dt / DITHER_TUNING.wakeHalfLife) : 0)
       gl!.uniform2f(pTrail.u.uDir, dirX, dirY)
       gl!.bindVertexArray(emptyVao)
       gl!.drawArrays(gl!.TRIANGLES, 0, 3)
       trail.ping = 1 - trail.ping
+      ptr.sampleTime = ptr.time
       ptr.ax = ptr.x
       ptr.ay = ptr.y
       ptr.dirty = false
     }
 
     // 4 — ordered-dither composite with screen-space AO/cavity and optional wake disturbance
-    const cs = dpr / cellPx
-    const vpX = profile ? 0 : column * colW
-    const vpW = profile ? canvas.width : colW
+    const cs = rowsCells / vh * Math.min(1, vh / 530)
+    const vpX = state.selected ? 0 : column * colW
+    const vpW = colW
     const aoRadius = Math.max(1, Math.min(3.2, (rowsCells / 360) * 1.15))
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null)
     gl!.viewport(vpX, 0, vpW, canvas.height)
@@ -590,7 +629,7 @@ export function createDitherEngine(
   function renderGallery() {
     if (!ready || !scene || lost) return
     const key = [
-      vw, vh, dpr, cellPx,
+      vw, vh, dpr, cellPx, state.selected ? travel.progress : 0,
       state.selected ?? '',
       state.highlight ?? '',
       sources.sushanth ? 's1' : sources.sushanth === null ? 'sx' : 's0',
@@ -650,49 +689,46 @@ export function createDitherEngine(
       intro = 0
     } else {
       const progress = (clock - introStart - DITHER_TUNING.introDelay) / DITHER_TUNING.introDuration
-      intro = 1 - easeOut(progress)
+      intro = 1 - smoothstep(0, 1, progress)
       if (progress >= 1) {
         intro = 0
         introDoneFor = id
       }
     }
 
-    const idle = !ptr.has || clock - ptr.lastMove > DITHER_TUNING.idleAfter
-    follow += ((idle ? 0 : 1) - follow) * (1 - Math.exp(-dt * (idle ? 0.9 : 5.2)))
+    const idle = performance.now() / 1000 - quietSince - DITHER_TUNING.idleDelay
+    const drift = smoothstep(0, 2.2, idle)
+    const dx = ptr.has ? clamp(2 * ptr.x / vw - 1, -1, 1) : 0
+    const dy = ptr.has ? clamp(2 * (ptr.y / vh - 0.42), -1, 1) : 0
+    const aim = dx * (1 - drift) + drift * (0.21 * Math.sin(clock * .58) + 0.065 * Math.sin(clock * .93))
+    const yawT = aim * (aim < 0 ? cfg.yawLeft : cfg.yawRight)
+    const pitchT = (dy * (1 - drift) + drift * .24 * Math.sin(clock * .78)) * cfg.pitch
+    const w = DITHER_TUNING.stiffness
+    const [nextYaw, nextYawV] = spring(yaw, yawV, yawT, w, dt)
+    const [nextPitch, nextPitchV] = spring(pitch, pitchV, pitchT, w * .82, dt)
 
-    const dx = clamp((ptr.x - vw * 0.5) / (vw * 0.5 || 1), -1.15, 1.15)
-    const dy = clamp((ptr.y - vh * 0.42) / (vh * 0.5 || 1), -1, 1)
-    const yawF = dx < 0 ? -Math.pow(-dx, 1.06) * cfg.yawLeft : Math.pow(dx, 1.06) * cfg.yawRight
-    const pitchF = dy * cfg.pitch
+    yaw = nextYaw
+    pitch = nextPitch
+    yawV = nextYawV
+    pitchV = nextPitchV
+    const k = 1 - Math.exp(-dt * 5.5)
+    lightDx += (dx - lightDx) * k
+    lightDy += (dy - lightDy) * k
 
-    // Gentle idle autopilot sweep after the pointer rests (starts once settled).
-    const autoActive = clock > DITHER_TUNING.idleAfter
-    const ph = ((clock - DITHER_TUNING.idleAfter) / DITHER_TUNING.autoPeriod) * Math.PI * 2
-    const yawA = autoActive ? Math.sin(ph) * cfg.autoAmp : 0
-    const pitchA = autoActive ? Math.sin(ph * 0.5 + 1.1) * DITHER_TUNING.autoPitchAmp : 0
-
-    const yawT = yawA + (yawF - yawA) * follow
-    const pitchT = pitchA + (pitchF - pitchA) * follow
-
-    // Critically damped springs (sub-stepped for frame-rate independence).
-    const w = DITHER_TUNING.stiffness * (intro > 0.02 ? 0.72 : 1)
-    const steps = Math.ceil(dt / (1 / 120))
-    const h = dt / Math.max(1, steps)
-    for (let i = 0; i < steps; i++) {
-      yawV += ((yawT - yaw) * w * w - yawV * 2 * w) * h
-      yaw += yawV * h
-      pitchV += ((pitchT - pitch) * w * w * 0.65 - pitchV * 2 * w * 0.8) * h
-      pitch += pitchV * h
+    const moving = Math.abs(yawT - yaw) + Math.abs(pitchT - pitch)
+      + Math.abs(yawV) + Math.abs(pitchV) + Math.abs(dx - lightDx) + Math.abs(dy - lightDy) > 0.002
+    if (!moving && idle < 0) {
+      yaw = yawT
+      pitch = pitchT
+      lightDx = dx
+      lightDy = dy
+      yawV = pitchV = 0
     }
-
-    const ldx = follow * dx + (1 - follow) * clamp(yawA / Math.max(cfg.yawLeft, cfg.yawRight), -1, 1)
-    const ldy = follow * dy
-    const k = 1 - Math.exp(-dt * 3.2)
-    lightDx += (ldx - lightDx) * k
-    lightDy += (ldy - lightDy) * k
+    return moving || idle >= 0
   }
 
   function stopLoop() {
+    clearTimeout(idleTimer)
     if (raf) {
       cancelAnimationFrame(raf)
       raf = 0
@@ -701,14 +737,15 @@ export function createDitherEngine(
   }
 
   function scheduleLoop() {
-    if (!raf && !disposed && !lost && state.active && !document.hidden) {
+    clearTimeout(idleTimer)
+    if (!raf && canDraw()) {
       raf = requestAnimationFrame(tick)
     }
   }
 
   function tick(now: number) {
     raf = 0
-    if (disposed || lost || !state.active || document.hidden) return
+    if (!canDraw()) return
     if (!ready) {
       try {
         if (!pollPrograms()) {
@@ -747,42 +784,51 @@ export function createDitherEngine(
     }
 
     const t = now / 1000
-    const dt = lastT ? clamp(t - lastT, 0, 1 / 20) : 1 / 60
+    // A slow automatic turn only needs 30 Hz. Pointer input wakes the next frame.
+    if (lastT && t - quietSince > DITHER_TUNING.idleDelay && t - lastT < 1 / 31) {
+      scheduleLoop()
+      return
+    }
+    const dt = lastT ? clamp(t - lastT, 0, 0.10) : 1 / 60
     lastT = t
     clock += dt
-    updateProfileKinematics(id, dt)
+    const moving = updateProfileKinematics(id, dt)
     renderProfileFrame(dt, true)
-    scheduleLoop()
+    // Once the cast and wake have settled, leave the last frame on screen.
+    if (moving || introDoneFor !== id || clock < wakeUntil) scheduleLoop()
+    else {
+      lastT = 0
+      idleTimer = window.setTimeout(scheduleLoop, (quietSince + DITHER_TUNING.idleDelay - t) * 1000)
+    }
   }
 
   function resetMotion(forProfile: ProfileId | null) {
     ptr.has = false
     ptr.dirty = false
-    ptr.lastMove = -99
+    quietSince = performance.now() / 1000
     clock = 0
+    lastGalleryKey = ''
     lastT = 0
-    follow = 0
+    wakeUntil = 0
     lightDx = lightDy = 0
     pitch = pitchV = 0
     clearTrail()
     shadowKey = ''
+    litKey = ''
+    yaw = yawV = 0
     if (forProfile && !state.still && introDoneFor !== forProfile) {
       introStart = -1
       intro = 1
-      yaw = DITHER_TUNING.introFromYaw
-      yawV = 0
     } else {
       if (forProfile && state.still) introDoneFor = forProfile
       introStart = 0
       intro = 0
-      yaw = yawV = 0
     }
   }
 
   function sync() {
     stopLoop()
-    lastGalleryKey = ''
-    if (disposed || lost || !state.active || document.hidden) return
+    if (!canDraw()) return
     if (!allocTargets()) return
     if (!ready) {
       scheduleLoop()
@@ -800,7 +846,7 @@ export function createDitherEngine(
   }
 
   function updatePointer(clientX: number, clientY: number) {
-    if (!isProfile() || state.still || !state.active || document.hidden || lost) return
+    if (!isProfile() || state.still || !canDraw()) return
     const rect = canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     // Map pointer coords into canvas-local CSS px (handles GSAP scale transforms automatically).
@@ -808,17 +854,20 @@ export function createDitherEngine(
     const sy = vh / rect.height
     const lx = (clientX - rect.left) * sx
     const ly = (clientY - rect.top) * sy
-    // Ignore pointer positions completely outside the portrait stage area (e.g., far top corners).
-    const outsidePortrait = lx < -vw * 0.55 || lx > vw * 1.55 || ly < -vh * 0.4 || ly > vh * 1.4
-    if (outsidePortrait) return
+    if (lx < 0 || lx > vw || ly < 0 || ly > vh) {
+      if (ptr.has) onPointerLeave()
+      return
+    }
+    ptr.time = performance.now()
+    quietSince = ptr.time / 1000
     if (!ptr.has) {
+      ptr.sampleTime = ptr.time
       ptr.ax = lx
       ptr.ay = ly
     }
     ptr.x = lx
     ptr.y = ly
     ptr.has = true
-    ptr.lastMove = clock
     ptr.dirty = true
     scheduleLoop()
   }
@@ -833,25 +882,22 @@ export function createDitherEngine(
   function onPointerDown(e: PointerEvent) {
     if (!e.isPrimary || !isProfile() || state.still) return
     if ((e.target as Element | null)?.closest?.('a,button')) return
-    // Optional click shockwave intentionally disabled; just anchor pointer for smooth touch drags.
-    const rect = canvas.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    const lx = (e.clientX - rect.left) * (vw / rect.width)
-    const ly = (e.clientY - rect.top) * (vh / rect.height)
-    ptr.ax = lx
-    ptr.ay = ly
-    ptr.x = lx
-    ptr.y = ly
-    ptr.has = true
-    ptr.lastMove = clock
+    updatePointer(e.clientX, e.clientY)
   }
 
   function onPointerLeave() {
-    if (!isProfile()) return
-    ptr.lastMove = Math.min(ptr.lastMove, clock - DITHER_TUNING.idleAfter + 0.6)
+    if (!ptr.has) return
+    ptr.has = false
+    quietSince = performance.now() / 1000
+    scheduleLoop()
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (e.isPrimary && e.pointerType !== 'mouse') onPointerLeave()
   }
 
   function onVisibility() {
+    if (!canDraw()) ptr.has = ptr.dirty = false
     sync()
   }
 
@@ -880,11 +926,22 @@ export function createDitherEngine(
 
   initGL()
 
+  const viewport = new IntersectionObserver(([entry]) => {
+    if (visible === entry.isIntersecting) return
+    visible = entry.isIntersecting
+    onVisibility()
+  })
+  viewport.observe(canvas)
+  travel.draw = () => {
+    if (!state.selected || !canDraw()) return
+    if (vh !== canvas.clientHeight * travel.scale) sync()
+    else if (!isProfile()) renderGallery()
+  }
   const resize = new ResizeObserver(sync)
   resize.observe(canvas)
   window.addEventListener('pointermove', onPointerMove, { passive: true })
   window.addEventListener('pointerdown', onPointerDown, { passive: true })
-  window.addEventListener('pointerup', onPointerLeave, { passive: true })
+  window.addEventListener('pointerup', onPointerUp, { passive: true })
   window.addEventListener('pointercancel', onPointerLeave)
   window.addEventListener('blur', onPointerLeave)
   document.documentElement.addEventListener('pointerleave', onPointerLeave)
@@ -897,10 +954,13 @@ export function createDitherEngine(
       const prevSelected = state.selected
       const prevEntered = state.entered
       const prevStill = state.still
-      if (next.selected !== prevSelected && next.selected === null) {
-        introDoneFor = null
+      // A cast already assembled from the opening hands should not dissolve
+      // again when the user crosses the interactive threshold (or reverses).
+      if (next.selected !== prevSelected) {
+        introDoneFor = lastGalleryKey && !prevSelected && canvas.dataset.ready === 'true' ? next.selected : null
       }
       state = next
+      if (!state.active) ptr.has = ptr.dirty = false
       sources = nextSources
       small = compact
       retainMeshes()
@@ -913,10 +973,12 @@ export function createDitherEngine(
     dispose() {
       disposed = true
       stopLoop()
+      delete travel.draw
+      viewport.disconnect()
       resize.disconnect()
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('pointerup', onPointerLeave)
+      window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerLeave)
       window.removeEventListener('blur', onPointerLeave)
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)

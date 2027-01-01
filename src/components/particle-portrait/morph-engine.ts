@@ -255,8 +255,8 @@ function sampleBust(
     const lnz = normal[ia + 2] * w + normal[ib + 2] * u + normal[ic + 2] * v
 
     // Apply exact `galleryYaw` rotation used by `dither-engine.ts`.
-    const rx = cYaw * lx + sYaw * lz
-    const rz = -sYaw * lx + cYaw * lz
+    const rx = cfg.pivot[0] + cYaw * (lx - cfg.pivot[0]) + sYaw * (lz - cfg.pivot[2])
+    const rz = cfg.pivot[2] - sYaw * (lx - cfg.pivot[0]) + cYaw * (lz - cfg.pivot[2])
     const rnx = cYaw * lnx + sYaw * lnz
     const rnz = -sYaw * lnx + cYaw * lnz
     const nl = Math.hypot(rnx, lny, rnz) || 1
@@ -542,7 +542,7 @@ export function createMorphEngine(canvas: HTMLCanvasElement) {
   })
 
   function rebuild() {
-    if (disposed || !layout || !handImgs || !surfaces) return
+    if (disposed || !layout || !handImgs || !surfaces || !layout.handLeft.h || !layout.handRight.h || gl!.isContextLost()) return
     const compact = layout.vw < 680 || layout.vw / layout.vh < 0.85
     const perSide = compact ? 13500 : 30000
     const leftHand = sampleHand(handImgs.adam, -1, layout.handLeft, perSide, 101)
@@ -595,21 +595,22 @@ export function createMorphEngine(canvas: HTMLCanvasElement) {
     canvas.height = Math.max(1, Math.round(layout.vh * dpr))
     ready = count > 0
     if (ready) canvas.dataset.morphReady = 'true'
-    draw(lastProgress)
+    draw(lastProgress, true)
   }
 
-  function draw(progress: number) {
+  function draw(progress: number, force = false) {
+    if (!force && progress === lastProgress) return
     lastProgress = progress
-    if (disposed || !ready || !layout) return
+    if (disposed || !ready || !layout || document.hidden) return
     gl!.viewport(0, 0, canvas.width, canvas.height)
     gl!.clearColor(0, 0, 0, 0)
     gl!.clear(gl!.COLOR_BUFFER_BIT)
     // Skip rendering completely at rest on Opening (0) or settled Choose Developer (1).
-    if (progress <= 0.02 || progress >= 0.96) return
+    if (progress <= 0.05 || progress >= 0.93) return
 
     const sep = handSeparation(progress, layout.vw, layout.vh)
     // Smooth fade-out only right after the static WebGL2 ordered-dither sculptures fade in cleanly underneath.
-    const globalAlpha = 1 - smoothstep(0.84, 0.95, progress)
+    const globalAlpha = 1 - smoothstep(0.79, 0.93, progress)
     if (globalAlpha <= 0.005) return
 
     gl!.enable(gl!.BLEND)
@@ -644,6 +645,8 @@ export function createMorphEngine(canvas: HTMLCanvasElement) {
     gl!.disable(gl!.BLEND)
   }
 
+  const resume = () => { if (!document.hidden) draw(lastProgress, true) }
+  document.addEventListener('visibilitychange', resume)
   return {
     handsReady: handsPromise,
     setSurfaces(sushanth: Surface, asrith: Surface) {
@@ -655,6 +658,8 @@ export function createMorphEngine(canvas: HTMLCanvasElement) {
         layout &&
         Math.abs(layout.vw - next.vw) < 1 &&
         Math.abs(layout.vh - next.vh) < 1 &&
+        Math.abs(layout.handLeft.h - next.handLeft.h) < 1 &&
+        Math.abs(layout.handRight.h - next.handRight.h) < 1 &&
         Math.abs(layout.bustLeft.x - next.bustLeft.x) < 1 &&
         Math.abs(layout.bustLeft.y - next.bustLeft.y) < 1
       ) return
@@ -664,13 +669,17 @@ export function createMorphEngine(canvas: HTMLCanvasElement) {
     render: draw,
     isReady: () => ready,
     dispose() {
+      if (disposed) return
       disposed = true
+      ready = false
+      document.removeEventListener('visibilitychange', resume)
+      delete canvas.dataset.morphReady
+      if (gl.isContextLost()) return
       gl.deleteVertexArray(vao)
       gl.deleteBuffer(vbo)
       gl.deleteProgram(prog)
       gl.deleteShader(vs)
       gl.deleteShader(fs)
-      delete canvas.dataset.morphReady
     },
   }
 }

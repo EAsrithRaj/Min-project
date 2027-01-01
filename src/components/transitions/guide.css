@@ -10,7 +10,13 @@
   from { opacity: 0; translate: var(--from) 0; scale: .92 }
   to { opacity: 1; translate: 0 0; scale: 1 }
 }
-.passage { height: 115svh }
+.passage { height: 122svh }
+.hero-exit { height: 36svh }
+[data-still] .hero-exit { height: 0 }
+@media (hover: hover) and (pointer: fine) {
+  .passage { height: 140svh }
+  .hero-exit { height: 56svh }
+}
 .title-plate {
   position: absolute;
   inset: 0;
@@ -23,7 +29,7 @@
   left: 45%;
   width: 53%;
   text-align: center;
-  transform: translateY(-50%);
+  transform: translateY(calc(-50% + var(--lift, 0svh)));
 }
 [data-selected="sushanth"] .inscription { left: 2% }
 .inscription .caption {
@@ -50,7 +56,7 @@
 .title-plate:not([inert]) .profile-links { transition: opacity .25s ease }
 .title-plate:not([inert]) .profile-links a { pointer-events: auto }
 @media (max-aspect-ratio: 1/1) {
-  .passage { height: 92svh }
+  .passage { height: 100svh }
   .inscription, [data-selected="sushanth"] .inscription { width: 100%; top: 70%; left: 0 }
   .inscription h2 { font-size: min(24vw,16svh) }
   .inscription .caption { letter-spacing: .16em }

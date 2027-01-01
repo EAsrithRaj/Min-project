@@ -64,7 +64,7 @@ export async function loadSurface(path: string, signal: AbortSignal): Promise<Su
     const bounds = new Box3().setFromObject(scene, true)
     const scale = 2 / (bounds.max.y - bounds.min.y)
     if (!Number.isFinite(scale)) throw new Error('Invalid sculpture height')
-    const centerY = (bounds.max.y + bounds.min.y) / 2
+    const center = bounds.getCenter(new Vector3())
     const position = new Float32Array(vertices * 3)
     const normal = new Float32Array(vertices * 3)
     const color = new Float32Array(vertices * 3)
@@ -80,8 +80,7 @@ export async function loadSurface(path: string, signal: AbortSignal): Promise<Su
       for (let i = 0; i < count; i++) {
         const start = (offset + i) * 3
         v.fromBufferAttribute(a.position, i).applyMatrix4(matrixWorld)
-        v.y -= centerY
-        v.multiplyScalar(scale).toArray(position, start)
+        v.sub(center).multiplyScalar(scale).toArray(position, start)
         v.fromBufferAttribute(a.normal, i).applyNormalMatrix(transform).toArray(normal, start)
         if (a.color) v.fromBufferAttribute(a.color, i).toArray(color, start)
         else color.fill(1, start, start + 3)

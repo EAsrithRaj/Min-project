@@ -9,8 +9,8 @@ export interface BustProfileConfig {
   profileYaw: number
   /** Normalized Y band [bottom, top] over which body turn blends smoothly into head turn. */
   neck: [number, number]
-  /** Pitch nod pivot (y, z) near the top of the neck in normalized model space. */
-  nod: [number, number]
+  /** Rotation centre (x, y, z) inside the neck, measured after uniform normalization. */
+  pivot: Vec3
   /** Max yaw from center toward screen left / screen right (radians). */
   yawLeft: number
   yawRight: number
@@ -25,8 +25,8 @@ export interface BustProfileConfig {
   colorStrength: number
   /** Subtle exposure tweak so both busts share balanced ivory density. */
   exposure: number
-  /** Base resting yaw offset for idle autopilot breathing sweep. */
-  autoAmp: number
+  /** Start and end of the feather at a cut shoulder edge, in model space. */
+  rightEdge?: [number, number]
 }
 
 /**
@@ -57,24 +57,21 @@ export const DITHER_TUNING = {
   sheen: 0.36,
   deep: 0.26,
   /** Wake geometry and disturbance distances (CSS px). */
-  wakeRadius: 34,
-  wakeHalfLife: 0.42,
+  wakeRadius: 47,
+  wakeHalfLife: 0.32,
   minSpeed: 32,
-  fullSpeed: 1250,
-  scatter: 3.5,
-  smear: 6.5,
-  swirl: 3.2,
-  lift: 6.5,
+  fullSpeed: 1050,
+  scatter: 6.5,
+  smear: 10,
+  swirl: 5,
+  lift: 8,
   sparks: 0.03,
-  /** Head tracking spring and idle autopilot. */
-  stiffness: 4.5,
-  idleAfter: 3.3,
-  autoPeriod: 16.5,
-  autoPitchAmp: 0.045,
+  /** Critically damped head tracking on the front-facing scans. */
+  stiffness: 9,
+  idleDelay: 3.2,
   /** Intro particle assembly settling from the face outward. */
   introDelay: 0.08,
-  introDuration: 2.15,
-  introFromYaw: -0.38,
+  introDuration: 1.65,
   /** Telephoto FOV avoids exaggerated perspective distortion on the face. */
   fov: (18 * Math.PI) / 180,
 } as const
@@ -83,38 +80,37 @@ export const DITHER_TUNING = {
 export const BUST_CONFIG: Record<ProfileId, BustProfileConfig> = {
   sushanth: {
     galleryYaw: 0.19,
-    profileYaw: -0.14,
-    neck: [-0.04, 0.18],
-    nod: [0.18, 0.0],
-    yawLeft: 0.66,
-    yawRight: 0.62,
-    pitch: 0.13,
-    bodyFollow: 0.24,
-    profileSpan: 1.48,
-    profileCenter: 0.30,
-    colorStrength: 0.70,
+    profileYaw: -0.17,
+    neck: [-0.57, -0.245],
+    pivot: [0.036, -0.315, -0.035],
+    yawLeft: 0.17,
+    yawRight: 0.21,
+    pitch: 0.052,
+    bodyFollow: 1 / 3,
+    profileSpan: 2.06,
+    profileCenter: 0.046,
+    colorStrength: 0.89,
     exposure: 1.08,
-    autoAmp: 0.34,
+    rightEdge: [0.635, 0.743],
   },
   asrith: {
     galleryYaw: -0.19,
-    profileYaw: 0.14,
-    neck: [-0.02, 0.18],
-    nod: [0.19, -0.02],
-    yawLeft: 0.62,
-    yawRight: 0.66,
-    pitch: 0.13,
-    bodyFollow: 0.24,
-    profileSpan: 1.48,
-    profileCenter: 0.31,
-    colorStrength: 0.66,
-    exposure: 1.14,
-    autoAmp: 0.34,
+    profileYaw: 0.16,
+    neck: [-0.56, -0.265],
+    pivot: [0.02, -0.33, -0.015],
+    yawLeft: 0.21,
+    yawRight: 0.17,
+    pitch: 0.052,
+    bodyFollow: 1 / 3,
+    profileSpan: 2.10,
+    profileCenter: 0.055,
+    colorStrength: 0.86,
+    exposure: 1.12,
   },
 }
 
 /** Gallery chooser framing so the base/socle rests squarely on `.light::after` (91.75% from top). */
 export const GALLERY_FRAME = {
-  span: 2.22,
+  span: 2.31,
   center: -0.07,
 } as const

@@ -29,7 +29,8 @@ async function scroll(page: Page, position: number) {
     const guide = document.querySelector<HTMLElement>('.passage')?.offsetHeight || 0
     window.scrollTo(0, t <= 1 ? intro * t : intro + guide * (t - 1))
   }, position)
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 }
 
 async function checkBounds(page: Page) {
@@ -98,7 +99,7 @@ for (const [name, hand, direction] of [['Asrith', 'adam', 1], ['Sushanth', 'god'
     await activate(new RegExp(name))
     await expect(page.locator('.guide .hand--' + hand)).toBeVisible()
     await expect(page.locator('.sequence')).toHaveAttribute('data-selected', name.toLowerCase())
-    await expect(page.getByRole('button', { name: 'Scroll to enter' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'View profile' })).toBeFocused()
     const width = page.viewportSize()!.width
     const first = (await page.locator('.travel').boundingBox())!
     await scroll(page, 1.53)
@@ -315,6 +316,8 @@ test('artwork attribution, dismiss, index and reverse scroll', async ({ live: pa
   await scroll(page, 1.65)
   await scroll(page, .9)
   await expect(page.locator('.passage')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Sushanth/ })).toBeHidden()
+  await scroll(page, 1)
   await expect(page.getByRole('button', { name: /Sushanth/ })).toBeVisible()
   await page.getByRole('button', { name: 'Back to opening' }).click()
   await expect(page.locator('#archive-title')).toBeVisible()
@@ -342,9 +345,9 @@ test('preserves the active selection and recenters after rotation', async ({ liv
   await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeInViewport()
   for (const [width, height] of [[844, 390], [390, 844], [768, 1024]]) {
     await page.setViewportSize({ width, height })
-    // The title ends the sticky entrance. The portfolio continues below.
+    // The title holds at the start of its release, even when rotating.
     await expect.poll(() => page.evaluate(() =>
-      Math.abs(document.querySelector('.entrance-track')!.getBoundingClientRect().bottom - innerHeight))).toBeLessThanOrEqual(1)
+      Math.abs(document.querySelector('.hero-exit')!.getBoundingClientRect().top - innerHeight))).toBeLessThanOrEqual(1)
     await expect(page.getByRole('heading', { name: 'Asrith', exact: true })).toBeVisible()
     const portrait = page.locator('.artwork')
     const expected = width * (width < height ? .5 : .256)
@@ -367,7 +370,7 @@ test('portfolio contact follows each selection and returns to the right title an
     ['Asrith', 'asrithraj@gmail.com', 'EAsrithRaj', 'asrith-raj-897558424'],
   ]) {
     await page.getByRole('button', { name: name + ' Engineer' }).click()
-    await page.getByRole('button', { name: 'Scroll to enter' }).click()
+    await page.getByRole('button', { name: 'View profile' }).click()
     const hero = page.locator('.inscription')
     const portfolio = page.getByRole('region', { name: name + ' portfolio', exact: true })
     await expect(hero.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:' + email)
@@ -394,22 +397,52 @@ test('portfolio contact follows each selection and returns to the right title an
   }
 })
 
-test('static portraits survive a lost graphics context', async ({ live: page }) => {
+test('static portraits survive a lost graphics context and resume after restoration', async ({ live: page }) => {
   await open(page)
   await scroll(page, 1)
   const gpu = page.locator('.sculptures')
   await expect(gpu).toHaveAttribute('data-ready', 'true')
-  await gpu.evaluate(node => {
+  const extension = await gpu.evaluateHandle(node => {
     const gl = (node as HTMLCanvasElement).getContext('webgl2')!
     const extension = gl.getExtension('WEBGL_lose_context')
     if (extension) extension.loseContext()
     else node.dispatchEvent(new Event('webglcontextlost'))
+    return extension
   })
   await expect(gpu).toBeHidden()
-  await expect(page.locator('.poster').first()).toBeVisible()
+  await expect(page.locator('.poster[data-paint]').first()).toBeVisible()
   await page.locator('[data-person=sushanth]').click()
   await scroll(page, 2)
   await expect(page.getByRole('heading', { name: 'Sushanth', exact: true })).toBeVisible()
+  if (await extension.evaluate(ext => !!ext)) {
+    await extension.evaluate(ext => ext!.restoreContext())
+    await expect(gpu).toHaveAttribute('data-ready', 'true')
+    await expect(page.locator('.poster').first()).toBeHidden()
+  }
+  await extension.dispose()
+})
+
+test('hero pullback holds the stage, releases into normal scroll and reverses', async ({ live: page }) => {
+  await page.goto('/?profile=asrith')
+  const release = page.locator('.hero-exit')
+  const hero = page.locator('.arrival')
+  await expect(page.locator('.sculptures')).toHaveAttribute('data-ready', 'true')
+  const distance = await release.evaluate(node => (node as HTMLElement).offsetHeight)
+  const start = await page.evaluate(() => scrollY)
+  const height = page.viewportSize()!.height
+  expect(distance).toBeGreaterThan(height * .25)
+  expect(distance).toBeLessThan(height * .65)
+  const scale = () => hero.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).a)
+  await page.evaluate(y => scrollTo(0, y), start + distance * .85)
+  await expect.poll(scale).toBeLessThan(.98)
+  await expect(page.locator('.stage')).toBeInViewport({ ratio: .99 })
+  await page.evaluate(y => scrollTo(0, y), start + distance + height / 2)
+  await expect.poll(async () => Math.abs((await page.locator('.portfolio').boundingBox())!.y - height / 2)).toBeLessThan(2)
+  await page.evaluate(y => scrollTo(0, y), start)
+  await expect.poll(scale).toBeCloseTo(1, 3)
+  await expect(page.locator('#chosen-name')).toBeInViewport()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(release).toHaveCSS('height', '0px')
 })
 
 test('each portfolio uses its own interest and project records, and reserved slots stay inert', async ({ live: page }) => {

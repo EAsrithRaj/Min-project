@@ -39,12 +39,12 @@
 .sculptures[data-ready] { visibility: visible }
 .portraits:has([data-ready]) .poster { visibility: hidden }
 /* Leave space for both shoulders and the particles leaving their edges. */
-[data-portrait] .sculptures {
+[data-selected] .sculptures {
   left: 25%;
   translate: -50% 0;
   width: calc(var(--height) * 1.22);
 }
-[data-portrait="asrith"] .sculptures { left: 75% }
+[data-selected="asrith"] .sculptures { left: 75% }
 [data-portrait] .lights { opacity: .14 }
 [data-portrait] .poster[data-lit="true"] { filter: none }
 .assembly-ring, .bust-error {

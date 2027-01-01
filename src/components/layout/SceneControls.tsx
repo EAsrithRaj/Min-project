@@ -10,7 +10,7 @@ interface Props {
 
 export function SceneControls({ step, entered, onAction, onArtwork, onReturn }: Props) {
   const isOpening = step === 1
-  const label = isOpening ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Explore portfolio' : 'Scroll to enter'
+  const label = isOpening ? 'Scroll to explore' : step === 2 ? 'Back to opening' : entered ? 'Explore portfolio' : 'View profile'
   const returnLabel = entered ? 'Choose another' : 'Back to developers'
   return (
     <>

@@ -11,6 +11,7 @@ import { Developers } from './components/scenes/Developers'
 import { Guide } from './components/transitions/Guide'
 import { TitlePlate } from './components/transitions/TitlePlate'
 import { Portfolio } from './components/portfolio/Portfolio'
+import type { PortraitTravel } from './components/particle-portrait/dither-engine'
 import { profiles } from './data'
 import type { Profile } from './data/profile'
 
@@ -27,7 +28,8 @@ export function Entrance() {
   const passage = useRef<HTMLDivElement>(null)
   const focusAfterScroll = useRef<string | null>(null)
   const morphRef = useRef<MorphHandle | null>(null)
-  const [morphOk, setMorphOk] = useState(true)
+  const travel = useRef<PortraitTravel>({ progress: 0, scale: 1 }).current
+  const [morphReady, setMorphReady] = useState(false)
   const [selected, setSelected] = useState<Profile | null>(linkedProfile)
   const [panel, setPanel] = useState<Panel | null>(null)
   const systemReduced = useReducedMotion()
@@ -41,7 +43,6 @@ export function Entrance() {
       handle.setProgress(p)
     }
   }, [])
-  const handleMorphSupport = useCallback((ok: boolean) => setMorphOk(ok), [])
   // A shared profile URL opens at the name. The ordinary URL still starts
   // with the fresco and both paths still support reverse scrolling.
   useLayoutEffect(() => {
@@ -58,11 +59,12 @@ export function Entrance() {
     if (url.href !== location.href) history.replaceState(history.state, '', url)
   }, [selected])
 
-  const { phase, prepared, entered, onScreen } = useEntranceMotion(root, selected, reduced, clear, morphRef, morphOk)
+  const { phase, prepared, entered, onScreen, controller } = useEntranceMotion(root, selected, reduced, clear, travel, morphRef, morphReady)
   const choosing = phase === 'developers'
   const step = selected ? 3 : choosing ? 2 : 1
 
   function go(top: number, instant = false) {
+    controller.current?.stop(instant)
     window.scrollTo({ top, behavior: reduced || instant ? 'instant' : 'smooth' })
   }
 
@@ -97,6 +99,8 @@ export function Entrance() {
       go(0)
     } else if (destination === 'developers') {
       showChoices()
+    } else if (destination === selected) {
+      goToTitle()
     } else {
       focusAfterScroll.current = '.advance'
       go(distance.current!.offsetHeight, true)
@@ -110,6 +114,7 @@ export function Entrance() {
   }
 
   function showSection(target: HTMLElement) {
+    controller.current?.stop()
     target.tabIndex = -1
     target.focus({ preventScroll: true })
     target.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' })
@@ -137,8 +142,8 @@ export function Entrance() {
           <Navigation reduced={reduced} hideUtilities={step === 1} toggleMotion={() => setOverride(!reduced)} openPanel={setPanel}
             onReset={() => navigate('opening')} />
           <Opening />
-          <OpeningMorph active={!selected} reduced={reduced} onHandle={setMorphHandle} onSupportChange={handleMorphSupport} />
-          <Developers onChoose={navigate} selected={selected} prepared={prepared} active={onScreen && phase !== 'opening' && !panel}
+          <OpeningMorph active={!selected} reduced={reduced} onHandle={setMorphHandle} onReadyChange={setMorphReady} />
+          <Developers travel={travel} onChoose={navigate} selected={selected} prepared={prepared} active={onScreen && phase !== 'opening' && !panel}
             still={reduced} entered={entered} interactive={choosing && !selected} />
           {selected && <>
             <Guide key={selected.id} profile={selected} />
@@ -148,11 +153,14 @@ export function Entrance() {
           <SceneControls step={step} entered={entered} onAction={advance} onReturn={showChoices}
             onArtwork={() => setPanel('artwork')} />
           <p className="sr-only" role="status">
-            {selected ? `${selected.name} selected. ${entered ? 'Portfolio title.' : 'Scroll to enter.'}` : choosing ? 'Select a developer.' : ''}
+            {selected ? `${selected.name} selected. ${entered ? 'Portfolio title.' : 'Opening profile.'}` : choosing ? 'Select a developer.' : ''}
           </p>
         </div>
         <div ref={distance} className="approach" />
-        {selected && <div className="passage" ref={passage} />}
+        {selected && <>
+          <div className="passage" ref={passage} />
+          <div className="hero-exit" aria-hidden="true" />
+        </>}
       </div>
       {selected && <Portfolio key={selected.id} person={selected} active={entered} onTop={goToTitle} onChange={showChoices} />}
       {panel && <ArchiveDialog panel={panel} navigate={navigate} visitSection={visitSection} onDismiss={() => setPanel(null)} />}

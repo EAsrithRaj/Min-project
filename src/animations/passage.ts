@@ -1,14 +1,17 @@
 import { gsap } from 'gsap'
+import type { PortraitTravel } from '../components/particle-portrait/dither-engine'
 import type { Profile } from '../data/profile'
 
 /** Track the sculpture, foreground hand and name at different depths. */
-export function passageTimeline(root: HTMLElement, person: Profile, reduced: boolean) {
+export function passageTimeline(root: HTMLElement, person: Profile, reduced: boolean, travel: PortraitTravel) {
   const stage = root.querySelector<HTMLElement>('.stage')!
   const exhibition = root.querySelector<HTMLElement>('.exhibition')!
   const { clientWidth: width, clientHeight: height } = stage
   const compact = matchMedia('(max-aspect-ratio: 1/1)').matches
   const direction = person.side === 'right' ? 1 : -1
   const origin = direction === 1 ? '75% 50%' : '25% 50%'
+  travel.scale = Math.min(1.61, height * (compact ? .46 : .78) / exhibition.offsetHeight,
+    width * (compact ? .86 : .52) / exhibition.offsetHeight)
   const timeline = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
   timeline.to('.choices', { autoAlpha: 0, duration: .26 }, .03)
   if (reduced) {
@@ -36,11 +39,19 @@ export function passageTimeline(root: HTMLElement, person: Profile, reduced: boo
       ...move,
     }, reduced ? .39 : 0)
     .to('.artwork', {
-      scale: Math.min(1.61, height * (compact ? .46 : .78) / exhibition.offsetHeight,
-        width * (compact ? .86 : .52) / exhibition.offsetHeight),
+      scale: travel.scale,
       transformOrigin: origin, ...move,
     }, reduced ? .39 : 0)
     // Fill the gap while the still portrait is invisible and changes sides.
     .fromTo('.title-plate', { autoAlpha: 0 }, { autoAlpha: 1, duration: reduced ? .21 : .39 },
       reduced ? .29 : .42)
+}
+
+/** The sticky stage releases into ordinary document flow after this short pullback. */
+export function heroExitTimeline(person: Profile) {
+  const compact = matchMedia('(max-aspect-ratio: 1/1)').matches
+  const origin = compact ? '50% 32.5%' : person.side === 'right' ? '25.6% 46%' : '74.4% 46%'
+  return gsap.timeline({ paused: true, defaults: { ease: 'power1.in', duration: 1 } })
+    .to('.arrival', { transformOrigin: origin, scale: .925, yPercent: compact ? -3 : -4 }, 0)
+    .fromTo('.inscription', { '--lift': '0svh' }, { '--lift': compact ? '-5svh' : '-9svh' }, 0)
 }

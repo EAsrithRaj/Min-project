@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { profiles } from '../../data'
 import type { ProfileId } from '../../data/profile'
-import type { Cloud } from './cloud'
-import { createDitherEngine, type DitherState } from './dither-engine'
+import { sculpt, type Cloud } from './cloud'
+import { BUST_CONFIG } from './bust-config'
+import { createDitherEngine, type DitherState, type PortraitTravel } from './dither-engine'
 import { getCachedSurface, type Surface } from './surface'
 import { loadPhoto, type PhotoCloud } from './photo'
 
@@ -13,7 +14,7 @@ type FallbackClouds = Partial<Record<ProfileId, Cloud>>
 const compact = '(max-width: 640px), (pointer: coarse) and (max-height: 540px)'
 const isCompact = () => matchMedia(compact).matches
 
-export default function Portraits({ active, selected, entered, still, highlight }: DitherState) {
+export default function Portraits({ active, selected, entered, still, highlight, travel }: DitherState & { travel: PortraitTravel }) {
   const group = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engine = useRef<ReturnType<typeof createDitherEngine>>(null)
@@ -29,6 +30,7 @@ export default function Portraits({ active, selected, entered, still, highlight 
     const view = createDitherEngine(
       canvasRef.current!,
       group.current!,
+      travel,
       () => setFallback(true),
       () => setFallback(false),
     )
@@ -45,7 +47,7 @@ export default function Portraits({ active, selected, entered, still, highlight 
       view?.dispose()
       engine.current = null
     }
-  }, [])
+  }, [travel])
 
   useEffect(() => {
     // Direct profile links need only one source. Fetch the sibling on return.
@@ -79,7 +81,8 @@ export default function Portraits({ active, selected, entered, still, highlight 
   useEffect(() => {
     if (!fallback || !active) return
     let cancelled = false
-    Promise.all([import('./cloud'), import('./poster')]).then(([{ sculpt }, { paintCloud, paintPhoto }]) => {
+    let resize: ResizeObserver | undefined
+    import('./poster').then(({ paintCloud, paintPhoto }) => {
       if (cancelled || !group.current) return
       const posters = group.current.querySelectorAll<HTMLCanvasElement>('.poster')
       const targetProfile = portrait
@@ -99,26 +102,32 @@ export default function Portraits({ active, selected, entered, still, highlight 
             paintPhoto(poster, src, small)
             return
           }
+          const config = BUST_CONFIG[id]
           if (targetProfile === id) {
             let c = profileCloud?.id === id ? profileCloud.cloud : undefined
             if (!c) {
-              c = sculpt({ surface: src, count: small ? 18000 : 32000, angle: id === 'asrith' ? 0.2 : -0.2, profile: true }, () => {})
+              c = sculpt({ surface: src, count: small ? 18000 : 32000, angle: config.profileYaw, profile: true, config }, () => {})
               if (!cancelled) setProfileCloud({ id, cloud: c })
             }
-            paintCloud(poster, c, true)
+            paintCloud(poster, c, true, config)
           } else {
             let c = fallbackClouds[id]
             if (!c) {
-              c = sculpt({ surface: src, count: small ? 11000 : 20000, angle: id === 'asrith' ? -0.195 : 0.195, profile: false }, () => {})
+              c = sculpt({ surface: src, count: small ? 11000 : 20000, angle: config.galleryYaw, profile: false, config }, () => {})
               if (!cancelled) setFallbackClouds(prev => ({ ...prev, [id]: c }))
             }
-            paintCloud(poster, c, false)
+            paintCloud(poster, c, false, config)
           }
         })
       }
       renderFallback()
+      resize = new ResizeObserver(renderFallback)
+      resize.observe(group.current)
     })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      resize?.disconnect()
+    }
   }, [fallback, active, selected, portrait, models, small, fallbackClouds, profileCloud])
 
   return (

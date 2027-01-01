@@ -3,7 +3,7 @@ import { gsap } from 'gsap'
 /**
  * Scroll timeline for Opening -> Choose the Developer (p in [0, 1]).
  * In full-motion mode, the WebGL2 particle morph canvas carries the hands' silhouettes
- * continuously into Sushanth and Asrith's 3D busts between p=0.14 and p=0.92; the final
+ * continuously into Sushanth and Asrith's 3D busts between p=0.05 and p=0.93; the final
  * static ordered-dither sculptures cross-dissolve underneath only after convergence.
  */
 export function entranceTimeline(reduced: boolean) {
@@ -31,8 +31,8 @@ export function entranceTimeline(reduced: boolean) {
     .fromTo('.stage', { '--print-wash': 0 }, { '--print-wash': 1, duration: .65 }, .10)
     // Keep `.developers` layout active while particles morph, revealing final static busts cleanly after arrival.
     .fromTo('.developers', { autoAlpha: 0 }, { autoAlpha: 1, duration: .01 }, .01)
-    .fromTo('.artwork', { autoAlpha: 0 }, { autoAlpha: 1, duration: .14 }, .78)
-    .fromTo('.choices', { autoAlpha: 0 }, { autoAlpha: 1, duration: .16 }, .78)
-    .fromTo('#developer-title', { autoAlpha: 0 }, { autoAlpha: 1, duration: .14 }, .82)
+    .fromTo('.artwork', { autoAlpha: 0 }, { autoAlpha: 1, duration: .14, ease: 'power1.inOut' }, .79)
+    .fromTo('.choices', { autoAlpha: 0 }, { autoAlpha: 1, duration: .16 }, .80)
+    .fromTo('#developer-title', { autoAlpha: 0 }, { autoAlpha: 1, duration: .16 }, .84)
 }
 
